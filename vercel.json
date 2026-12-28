@@ -5,17 +5,11 @@
     {
       "source": "/(.*)\\.(html|js|css)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
       ]
     }
   ],
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
-    }
+    { "source": "/api/(.*)", "destination": "/api/index.py?__route=/api/$1" }
   ]
 }

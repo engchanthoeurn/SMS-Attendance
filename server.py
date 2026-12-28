@@ -335,29 +335,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             conn.close()
             
             if not user:
-                # If it's first run and username is 'admin', seed admin automatically with role 'superadmin'
-                if username == 'admin' and password_hash:
-                    conn = sqlite3.connect(DB_PATH)
-                    cursor = conn.cursor()
-                    created_at = datetime.datetime.now().isoformat()
-                    cursor.execute("""
-                        INSERT OR IGNORE INTO classroom_users (id, username, password_hash, teacher_name, role, app_data, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, ('admin', 'admin', password_hash, 'Administrator', 'superadmin', '{}', created_at))
-                    conn.commit()
-                    conn.close()
-                    log_audit(DB_PATH, 'admin', 'superadmin', 'LOGIN_SUCCESS', '/api/login', 'First-run admin login', self.client_address[0], 'allowed')
-                    self.serve_json({
-                        'success': True,
-                        'systemName': SYSTEM_NAME,
-                        'role': 'superadmin',
-                        'permissions': get_role_permissions('superadmin'),
-                        'ownerId': None,
-                        'monitorName': '',
-                        'appData': {}
-                    })
-                    return
-                    
                 log_audit(DB_PATH, username, '', 'LOGIN_FAILED', '/api/login', 'Invalid username or password', self.client_address[0], 'denied')
                 self.serve_json({'success': False, 'error': 'ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ'}, 401)
                 return
