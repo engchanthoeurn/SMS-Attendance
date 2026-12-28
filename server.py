@@ -11,6 +11,7 @@ import hashlib
 import shutil
 import datetime
 import uuid
+import tempfile
 
 # SMS-Attendance RBAC, Geofencing & QR Verification Controller
 from backend.rbac import (
@@ -28,15 +29,17 @@ from backend.rbac import (
 from backend.qr_svg import generate_qr_svg
 from backend.seed_data import build_default_admin_app_data
 
-# Database & static paths (portable relative to script directory)
+# Database & static paths (portable relative to script directory; uses /tmp on Vercel Serverless)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(BASE_DIR, "public")
-DB_PATH = os.path.join(BASE_DIR, "storage", "database.sqlite")
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+STORAGE_DIR = os.path.join(tempfile.gettempdir(), "sms_attendance_storage") if IS_VERCEL else os.path.join(BASE_DIR, "storage")
+DB_PATH = os.path.join(STORAGE_DIR, "database.sqlite")
 
 def init_db():
-    os.makedirs(os.path.join(BASE_DIR, "storage"), exist_ok=True)
-    os.makedirs(os.path.join(BASE_DIR, "storage", "uploads"), exist_ok=True)
-    os.makedirs(os.path.join(BASE_DIR, "storage", "logs"), exist_ok=True)
+    os.makedirs(STORAGE_DIR, exist_ok=True)
+    os.makedirs(os.path.join(STORAGE_DIR, "uploads"), exist_ok=True)
+    os.makedirs(os.path.join(STORAGE_DIR, "logs"), exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
