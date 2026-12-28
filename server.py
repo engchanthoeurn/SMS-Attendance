@@ -26,44 +26,21 @@ from backend.rbac import (
     classify_scan_status,
 )
 from backend.qr_svg import generate_qr_svg
+from backend.seed_data import build_default_admin_app_data
 
-# Database helper (portable path relative to script directory)
+# Database & static paths (portable relative to script directory)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PUBLIC_DIR = os.path.join(BASE_DIR, "public")
 DB_PATH = os.path.join(BASE_DIR, "storage", "database.sqlite")
 
 def init_db():
     os.makedirs(os.path.join(BASE_DIR, "storage"), exist_ok=True)
     os.makedirs(os.path.join(BASE_DIR, "storage", "uploads"), exist_ok=True)
     os.makedirs(os.path.join(BASE_DIR, "storage", "logs"), exist_ok=True)
-        
-    db_exists = os.path.exists(DB_PATH)
+
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    
-    if not db_exists and os.path.exists(os.path.join(BASE_DIR, "database.sql")):
-        print("[SMS-Attendance] Initializing SQLite database from database.sql...")
-        with open(os.path.join(BASE_DIR, "database.sql"), "r", encoding="utf-8") as f:
-            sql = f.read()
-            
-        # Translate MySQL to SQLite
-        sql = re.sub(r'ENGINE=InnoDB\s+DEFAULT\s+CHARSET=utf8mb4\s+COLLATE=utf8mb4_unicode_ci', '', sql, flags=re.IGNORECASE)
-        sql = re.sub(r'INT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY', 'INTEGER PRIMARY KEY AUTOINCREMENT', sql, flags=re.IGNORECASE)
-        sql = re.sub(r'INT\s+AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', sql, flags=re.IGNORECASE)
-        sql = re.sub(r'TINYINT\(1\)', 'INTEGER', sql, flags=re.IGNORECASE)
-        
-        statements = sql.split(";")
-        for stmt in statements:
-            stmt = stmt.strip()
-            if not stmt:
-                continue
-            try:
-                if "ON DUPLICATE KEY UPDATE" in stmt:
-                    stmt = re.sub(r'ON DUPLICATE KEY UPDATE.*$', '', stmt, flags=re.DOTALL)
-                    stmt = stmt.replace("INSERT INTO", "INSERT OR IGNORE INTO")
-                cursor.execute(stmt)
-            except Exception as e:
-                print(f"[Database Init Warning] {e}")
-        conn.commit()
+
     # Initialize classroom users table for SMS-Attendance
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS classroom_users (
@@ -79,12 +56,19 @@ def init_db():
         )
     """)
     cursor.execute("UPDATE classroom_users SET role = 'superadmin' WHERE username = 'admin' AND role != 'superadmin'")
-    # Auto-seed default superadmin on brand-new GitHub clone (admin / 123456)
+    # Auto-seed default superadmin with complete MoEYS subjects, settings & sample students on fresh GitHub clone
     default_admin_hash = hashlib.sha256(b"123456classroom_salt_7a").hexdigest()
+    default_seed_json = build_default_admin_app_data()
     cursor.execute("""
         INSERT OR IGNORE INTO classroom_users (id, username, password_hash, teacher_name, role, app_data, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, ('admin', 'admin', default_admin_hash, 'Administrator', 'superadmin', '{}', datetime.datetime.now().isoformat()))
+    """, ('admin', 'admin', default_admin_hash, 'Administrator', 'superadmin', default_seed_json, datetime.datetime.now().isoformat()))
+    # If an earlier fresh clone created an empty '{}' admin app_data, populate it cleanly
+    cursor.execute("""
+        UPDATE classroom_users
+        SET app_data = ?
+        WHERE username = 'admin' AND (app_data IS NULL OR TRIM(app_data) = '' OR TRIM(app_data) = '{}')
+    """, (default_seed_json,))
     conn.commit()
     conn.close()
     # Initialize normalized RBAC, QR Attendance Logs & Audit Log tables
@@ -141,6 +125,8 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header('Content-Type', content_type)
+        if file_path.endswith(('.html', '.js', '.css', '.json')):
+            self.send_header('Cache-Control', 'no-cache, must-revalidate')
         self.end_headers()
         with open(file_path, 'rb') as f:
             self.wfile.write(f.read())
@@ -152,16 +138,17 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
         
         session = self.get_session()
         
-        # Serve new cloned project files from the public folder first
-        local_path = os.path.join('public', path.lstrip('/'))
-        if os.path.exists(local_path) and os.path.isfile(local_path):
+        # Serve SMS-Attendance frontend files from PUBLIC_DIR (portable absolute path)
+        rel_path = path.lstrip('/')
+        local_path = os.path.join(PUBLIC_DIR, rel_path) if rel_path else ''
+        if local_path and os.path.exists(local_path) and os.path.isfile(local_path):
             content_type = 'text/plain'
             if local_path.endswith('.css'):
-                content_type = 'text/css'
+                content_type = 'text/css; charset=utf-8'
             elif local_path.endswith('.js'):
-                content_type = 'application/javascript'
+                content_type = 'application/javascript; charset=utf-8'
             elif local_path.endswith('.json'):
-                content_type = 'application/json'
+                content_type = 'application/json; charset=utf-8'
             elif local_path.endswith('.png'):
                 content_type = 'image/png'
             elif local_path.endswith('.jpg') or local_path.endswith('.jpeg'):
@@ -169,16 +156,16 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             elif local_path.endswith('.svg'):
                 content_type = 'image/svg+xml'
             elif local_path.endswith('.html'):
-                content_type = 'text/html'
+                content_type = 'text/html; charset=utf-8'
             self.serve_static(local_path, content_type)
             return
             
-        if path == '/':
-            self.serve_static('public/index.html', 'text/html')
+        if path in ('/', '/index.html'):
+            self.serve_static(os.path.join(PUBLIC_DIR, 'index.html'), 'text/html; charset=utf-8')
             return
             
         if path.startswith('/storage/uploads/'):
-            self.serve_static(path.lstrip('/'), 'application/octet-stream')
+            self.serve_static(os.path.join(BASE_DIR, path.lstrip('/')), 'application/octet-stream')
             return
 
         if path == '/api/qr/svg':
