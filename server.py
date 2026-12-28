@@ -9,25 +9,40 @@ import time
 import re
 import hashlib
 import shutil
+import datetime
+import uuid
 
-# Database helper
-DB_PATH = os.path.join("storage", "database.sqlite")
+# SMS-Attendance RBAC, Geofencing & QR Verification Controller
+from backend.rbac import (
+    SYSTEM_NAME,
+    ROLES_META,
+    PERMISSIONS_LIST,
+    ROLE_PERMISSIONS,
+    init_sms_attendance_tables,
+    get_role_permissions,
+    has_permission,
+    log_audit,
+    verify_geofence,
+    classify_scan_status,
+)
+from backend.qr_svg import generate_qr_svg
+
+# Database helper (portable path relative to script directory)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "storage", "database.sqlite")
 
 def init_db():
-    if not os.path.exists("storage"):
-        os.makedirs("storage")
-    if not os.path.exists(os.path.join("storage", "uploads")):
-        os.makedirs(os.path.join("storage", "uploads"))
-    if not os.path.exists(os.path.join("storage", "logs")):
-        os.makedirs(os.path.join("storage", "logs"))
+    os.makedirs(os.path.join(BASE_DIR, "storage"), exist_ok=True)
+    os.makedirs(os.path.join(BASE_DIR, "storage", "uploads"), exist_ok=True)
+    os.makedirs(os.path.join(BASE_DIR, "storage", "logs"), exist_ok=True)
         
     db_exists = os.path.exists(DB_PATH)
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     
-    if not db_exists:
-        print("[Python Server] Initializing SQLite database from database.sql...")
-        with open("database.sql", "r", encoding="utf-8") as f:
+    if not db_exists and os.path.exists(os.path.join(BASE_DIR, "database.sql")):
+        print("[SMS-Attendance] Initializing SQLite database from database.sql...")
+        with open(os.path.join(BASE_DIR, "database.sql"), "r", encoding="utf-8") as f:
             sql = f.read()
             
         # Translate MySQL to SQLite
@@ -36,24 +51,20 @@ def init_db():
         sql = re.sub(r'INT\s+AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', sql, flags=re.IGNORECASE)
         sql = re.sub(r'TINYINT\(1\)', 'INTEGER', sql, flags=re.IGNORECASE)
         
-        # Split statements and execute
         statements = sql.split(";")
         for stmt in statements:
             stmt = stmt.strip()
             if not stmt:
                 continue
             try:
-                # Basic rewrite of duplicate key or conflict logic for SQLite
                 if "ON DUPLICATE KEY UPDATE" in stmt:
                     stmt = re.sub(r'ON DUPLICATE KEY UPDATE.*$', '', stmt, flags=re.DOTALL)
                     stmt = stmt.replace("INSERT INTO", "INSERT OR IGNORE INTO")
                 cursor.execute(stmt)
             except Exception as e:
-                print(f"[Database Init Warning] {e} on statement: {stmt}")
+                print(f"[Database Init Warning] {e}")
         conn.commit()
-    # Initialize classroom users table for the classroom management system
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
+    # Initialize classroom users table for SMS-Attendance
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS classroom_users (
             id TEXT PRIMARY KEY,
@@ -68,8 +79,16 @@ def init_db():
         )
     """)
     cursor.execute("UPDATE classroom_users SET role = 'superadmin' WHERE username = 'admin' AND role != 'superadmin'")
+    # Auto-seed default superadmin on brand-new GitHub clone (admin / 123456)
+    default_admin_hash = hashlib.sha256(b"123456classroom_salt_7a").hexdigest()
+    cursor.execute("""
+        INSERT OR IGNORE INTO classroom_users (id, username, password_hash, teacher_name, role, app_data, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, ('admin', 'admin', default_admin_hash, 'Administrator', 'superadmin', '{}', datetime.datetime.now().isoformat()))
     conn.commit()
     conn.close()
+    # Initialize normalized RBAC, QR Attendance Logs & Audit Log tables
+    init_sms_attendance_tables(DB_PATH)
 
 # Session store (in-memory)
 SESSIONS = {}
@@ -160,6 +179,16 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             
         if path.startswith('/storage/uploads/'):
             self.serve_static(path.lstrip('/'), 'application/octet-stream')
+            return
+
+        if path == '/api/qr/svg':
+            qr_data = query.get('data', ['SMS-ATT'])[0][:106]
+            svg_markup = generate_qr_svg(qr_data)
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/svg+xml; charset=utf-8')
+            self.send_header('Cache-Control', 'public, max-age=86400')
+            self.end_headers()
+            self.wfile.write(svg_markup.encode('utf-8'))
             return
 
         # Auth guard
@@ -295,7 +324,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 self.serve_json({'success': False, 'error': 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានរួចហើយ'}, 400)
                 return
                 
-            import datetime
             created_at = datetime.datetime.now().isoformat()
             cursor.execute("""
                 INSERT INTO classroom_users (id, username, password_hash, teacher_name, role, app_data, created_at)
@@ -321,7 +349,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 if username == 'admin' and password_hash:
                     conn = sqlite3.connect(DB_PATH)
                     cursor = conn.cursor()
-                    import datetime
                     created_at = datetime.datetime.now().isoformat()
                     cursor.execute("""
                         INSERT OR IGNORE INTO classroom_users (id, username, password_hash, teacher_name, role, app_data, created_at)
@@ -329,16 +356,19 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                     """, ('admin', 'admin', password_hash, 'Administrator', 'superadmin', '{}', created_at))
                     conn.commit()
                     conn.close()
-                    
+                    log_audit(DB_PATH, 'admin', 'superadmin', 'LOGIN_SUCCESS', '/api/login', 'First-run admin login', self.client_address[0], 'allowed')
                     self.serve_json({
                         'success': True,
+                        'systemName': SYSTEM_NAME,
                         'role': 'superadmin',
+                        'permissions': get_role_permissions('superadmin'),
                         'ownerId': None,
                         'monitorName': '',
                         'appData': {}
                     })
                     return
                     
+                log_audit(DB_PATH, username, '', 'LOGIN_FAILED', '/api/login', 'Invalid username or password', self.client_address[0], 'denied')
                 self.serve_json({'success': False, 'error': 'ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ'}, 401)
                 return
                 
@@ -349,10 +379,12 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                     app_data = json.loads(app_data_str)
                 except:
                     pass
-                    
+            log_audit(DB_PATH, username, role, 'LOGIN_SUCCESS', '/api/login', f'Authenticated as {role}', self.client_address[0], 'allowed')
             self.serve_json({
                 'success': True,
+                'systemName': SYSTEM_NAME,
                 'role': role,
+                'permissions': get_role_permissions(role),
                 'ownerId': owner_id,
                 'monitorName': monitor_name,
                 'appData': app_data
@@ -460,7 +492,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 self.serve_json({'success': False, 'error': 'ឈ្មោះអ្នកប្រើប្រាស់សម្រាប់ប្រធានថ្នាក់មានរួចហើយ'}, 400)
                 return
                 
-            import datetime
             created_at = datetime.datetime.now().isoformat()
             cursor.execute("""
                 INSERT INTO classroom_users (id, username, password_hash, teacher_name, role, owner_id, monitor_name, app_data, created_at)
@@ -618,7 +649,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 self.serve_json({'success': False, 'error': 'ឈ្មោះគណនីនេះត្រូវបានប្រើប្រាស់រួចហើយ (Username already exists).'}, 400)
                 return
                 
-            import datetime
             created_at = datetime.datetime.now().isoformat()
             
             app_data = {
@@ -634,7 +664,6 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 'periodLocks': {}
             }
             
-            import uuid
             user_id = str(uuid.uuid4())
             
             cursor.execute("""
@@ -791,8 +820,281 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             cursor.execute("DELETE FROM classroom_users WHERE owner_id = ?", (username,))
             conn.commit()
             conn.close()
-            
+            log_audit(DB_PATH, username, '', 'ACCOUNT_DELETED', '/api/delete-account', 'User deleted own account', self.client_address[0], 'allowed')
             self.serve_json({'success': True})
+            return
+
+        # ====================================================================
+        # SMS-ATTENDANCE: SMART QR SCAN + GPS GEOFENCING + RBAC CONTROLLERS
+        # ====================================================================
+        elif path == '/api/auth/me':
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role, teacher_name, owner_id, monitor_name FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            conn.close()
+            if not user:
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+            role, teacher_name, owner_id, monitor_name = user
+            self.serve_json({
+                'success': True,
+                'systemName': SYSTEM_NAME,
+                'username': username,
+                'role': role,
+                'roleMeta': ROLES_META.get(role, ROLES_META['user']),
+                'teacherName': teacher_name,
+                'ownerId': owner_id,
+                'monitorName': monitor_name,
+                'permissions': get_role_permissions(role),
+            })
+            return
+
+        elif path == '/api/rbac/matrix':
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            if not user:
+                conn.close()
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+            role = user[0]
+            can_audit = has_permission(role, 'audit.view') or role in ('superadmin', 'admin', 'director')
+            logs = []
+            if can_audit:
+                cursor.execute("SELECT id, username, role, action, resource, details, ip_address, status, created_at FROM audit_logs ORDER BY id DESC LIMIT 60")
+                for r in cursor.fetchall():
+                    logs.append({
+                        'id': r[0], 'username': r[1], 'role': r[2], 'action': r[3],
+                        'resource': r[4], 'details': r[5], 'ipAddress': r[6],
+                        'status': r[7], 'createdAt': r[8],
+                    })
+            conn.close()
+            self.serve_json({
+                'success': True,
+                'systemName': SYSTEM_NAME,
+                'currentRole': role,
+                'currentPermissions': get_role_permissions(role),
+                'roles': list(ROLES_META.values()),
+                'permissions': PERMISSIONS_LIST,
+                'rolePermissions': ROLE_PERMISSIONS,
+                'auditLogs': logs,
+            })
+            return
+
+        elif path == '/api/qr/scan':
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            target_class = json_data.get('targetClassUsername', '').strip()
+            qr_payload = str(json_data.get('qrPayload', '')).strip()
+            action_type = json_data.get('actionType', 'auto')  # auto | check_in | check_out
+            session_key = json_data.get('sessionKey', 'auto')  # auto | morning | afternoon
+            scan_method = json_data.get('scanMethod', 'qr')
+            gps_lat = json_data.get('gpsLat', None)
+            gps_lng = json_data.get('gpsLng', None)
+
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role, owner_id FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            if not user:
+                conn.close()
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+
+            role, owner_id = user
+            if not has_permission(role, 'attendance.qr_scan'):
+                conn.close()
+                log_audit(DB_PATH, username, role, 'QR_SCAN_DENIED', '/api/qr/scan', 'Missing attendance.qr_scan permission', self.client_address[0], 'denied')
+                self.serve_json({'success': False, 'error': 'គណនីរបស់អ្នកមិនមានសិទ្ធិស្កេនវត្តមាន QR ទេ (Forbidden)'}, 403)
+                return
+
+            owner_username = target_class if (role in ('admin', 'superadmin') and target_class) else (owner_id if role == 'monitor' else username)
+            cursor.execute("SELECT app_data FROM classroom_users WHERE username = ?", (owner_username,))
+            row = cursor.fetchone()
+            if not row:
+                conn.close()
+                self.serve_json({'success': False, 'error': 'រកមិនឃើញទិន្នន័យថ្នាក់រៀនទេ'}, 404)
+                return
+
+            try:
+                app_data = json.loads(row[0] or '{}')
+            except Exception:
+                app_data = {}
+
+            settings = app_data.get('settings', {}) if isinstance(app_data, dict) else {}
+            geofence = settings.get('geofence', {}) if isinstance(settings, dict) else {}
+            schedule = settings.get('attendanceSchedule', {}) if isinstance(settings, dict) else {}
+
+            # 1. Server-side GPS Geofencing Verification (Prevent scanning from home!)
+            geo_enabled = bool(geofence.get('enabled', False))
+            school_lat = geofence.get('lat', None)
+            school_lng = geofence.get('lng', None)
+            radius_m = float(geofence.get('radiusMeters', 150) or 150)
+
+            allowed_geo, dist_m, geo_msg = verify_geofence(gps_lat, gps_lng, school_lat, school_lng, radius_m, geo_enabled)
+            if not allowed_geo:
+                conn.close()
+                log_audit(DB_PATH, username, role, 'GEOFENCE_BLOCKED', '/api/qr/scan', f'Payload={qr_payload} | {geo_msg}', self.client_address[0], 'blocked')
+                self.serve_json({
+                    'success': False,
+                    'blockedByGeofence': True,
+                    'distanceMeters': dist_m,
+                    'allowedRadiusMeters': radius_m,
+                    'error': geo_msg,
+                }, 403)
+                return
+
+            # 2. Parse QR payload: accepts "SMS-ATT|v1|<id>|<sig>" or raw studentId / id
+            student_lookup = qr_payload
+            if qr_payload.startswith('SMS-ATT|'):
+                parts = qr_payload.split('|')
+                if len(parts) >= 3:
+                    student_lookup = parts[2].strip()
+
+            students = app_data.get('students', []) if isinstance(app_data, dict) else []
+            matched = None
+            for st in students:
+                if str(st.get('id', '')).strip() == student_lookup or str(st.get('studentId', '')).strip().lower() == student_lookup.lower():
+                    matched = st
+                    break
+
+            if not matched:
+                conn.close()
+                log_audit(DB_PATH, username, role, 'QR_STUDENT_NOT_FOUND', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
+                self.serve_json({'success': False, 'error': f'រកមិនឃើញសិស្សដែលមានកូដ "{student_lookup}" ក្នុងបញ្ជីសិស្សទេ'}, 404)
+                return
+
+            now_dt = datetime.datetime.now()
+            att_date = now_dt.strftime('%Y-%m-%d')
+            scan_time = now_dt.strftime('%H:%M:%S')
+            if session_key not in ('morning', 'afternoon'):
+                session_key = 'morning' if now_dt.hour < 12 else 'afternoon'
+
+            # 3. Auto-detect Check-In vs Check-Out if mode is 'auto'
+            cursor.execute(
+                """
+                SELECT action_type, status, scan_time FROM attendance_qr_logs
+                WHERE owner_username = ? AND student_id = ? AND attendance_date = ? AND session_key = ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (owner_username, str(matched.get('id')), att_date, session_key),
+            )
+            last_scan = cursor.fetchone()
+            if action_type == 'auto':
+                action_type = 'check_out' if (last_scan and last_scan[0] == 'check_in') else 'check_in'
+
+            status = classify_scan_status(action_type, session_key, now_dt, schedule)
+
+            # 4. Persist to normalized attendance_qr_logs table
+            created_at = now_dt.isoformat(timespec='seconds')
+            cursor.execute(
+                """
+                INSERT INTO attendance_qr_logs (
+                    owner_username, student_id, student_code, student_name,
+                    attendance_date, session_key, action_type, status,
+                    scan_time, scan_method, qr_token_used,
+                    gps_lat, gps_lng, distance_meters, geofence_verified,
+                    recorded_by, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    owner_username, str(matched.get('id')), str(matched.get('studentId', '')),
+                    str(matched.get('nameKh', '')), att_date, session_key,
+                    action_type, status, scan_time, scan_method, qr_payload,
+                    gps_lat, gps_lng, dist_m, 1 if (geo_enabled and allowed_geo) else 0,
+                    username, geo_msg, created_at,
+                ),
+            )
+            log_id = cursor.lastrowid
+            conn.commit()
+            conn.close()
+
+            log_audit(
+                DB_PATH, username, role, 'QR_SCAN', '/api/qr/scan',
+                f"Student={matched.get('nameKh','')} ({matched.get('studentId','')}) | {action_type}:{status} | dist={dist_m}m",
+                self.client_address[0], 'allowed',
+            )
+
+            self.serve_json({
+                'success': True,
+                'log': {
+                    'id': log_id,
+                    'studentId': str(matched.get('id')),
+                    'studentCode': str(matched.get('studentId', '')),
+                    'studentName': str(matched.get('nameKh', '')),
+                    'date': att_date,
+                    'sessionKey': session_key,
+                    'actionType': action_type,
+                    'status': status,
+                    'scanTime': scan_time,
+                    'scanMethod': scan_method,
+                    'distanceMeters': dist_m,
+                    'geofenceVerified': bool(geo_enabled and allowed_geo),
+                    'geofenceMessage': geo_msg,
+                    'recordedBy': username,
+                },
+                'student': matched,
+            })
+            return
+
+        elif path == '/api/qr/logs':
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            target_class = json_data.get('targetClassUsername', '').strip()
+            date_prefix = json_data.get('datePrefix', '').strip()  # YYYY-MM-DD or YYYY-MM or YYYY or ''
+
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role, owner_id FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            if not user:
+                conn.close()
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+
+            role, owner_id = user
+            owner_username = target_class if (role in ('admin', 'superadmin') and target_class) else (owner_id if role == 'monitor' else username)
+
+            if date_prefix:
+                cursor.execute(
+                    """
+                    SELECT id, student_id, student_code, student_name, attendance_date, session_key,
+                           action_type, status, scan_time, scan_method, distance_meters, geofence_verified, recorded_by, created_at
+                    FROM attendance_qr_logs
+                    WHERE owner_username = ? AND attendance_date LIKE ?
+                    ORDER BY id DESC LIMIT 500
+                    """,
+                    (owner_username, date_prefix + '%'),
+                )
+            else:
+                cursor.execute(
+                    """
+                    SELECT id, student_id, student_code, student_name, attendance_date, session_key,
+                           action_type, status, scan_time, scan_method, distance_meters, geofence_verified, recorded_by, created_at
+                    FROM attendance_qr_logs
+                    WHERE owner_username = ?
+                    ORDER BY id DESC LIMIT 500
+                    """,
+                    (owner_username,),
+                )
+            rows = cursor.fetchall()
+            conn.close()
+            logs = [
+                {
+                    'id': r[0], 'studentId': r[1], 'studentCode': r[2], 'studentName': r[3],
+                    'date': r[4], 'sessionKey': r[5], 'actionType': r[6], 'status': r[7],
+                    'scanTime': r[8], 'scanMethod': r[9], 'distanceMeters': r[10],
+                    'geofenceVerified': bool(r[11]), 'recordedBy': r[12], 'createdAt': r[13],
+                }
+                for r in rows
+            ]
+            self.serve_json({'success': True, 'logs': logs})
             return
             
         elif path == '/login':
@@ -1247,8 +1549,9 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
+    os.chdir(BASE_DIR)
     init_db()
-    PORT = 8000
+    PORT = int(os.environ.get("PORT", "8088"))
     Handler = MediaDownloaderHandler
     
     # Allow port reuse
@@ -1256,14 +1559,14 @@ def main():
     
     with socketserver.TCPServer(("", PORT), Handler) as httpd:
         print(f"\n=======================================================")
-        print(f"🚀 Vthe dTl (Universal Media Downloader) is RUNNING!")
-        print(f"👉 Local Access Link: http://localhost:{PORT}")
-        print(f"🔑 Administrator Login: admin@downloader.local / admin123")
-        print(f"=======================================================\n")
+        print(f"[RUNNING] {SYSTEM_NAME} (Student Management & QR Attendance System)")
+        print(f"[LINK]    Local Access Link: http://localhost:{PORT}")
+        print(f"[LOGIN]   Default Super Admin: admin / 123456")
+        print(f"=======================================================\n", flush=True)
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
-            print("\nShutting down server...")
+            print("\nShutting down SMS-Attendance server...")
             sys.exit(0)
 
 if __name__ == "__main__":

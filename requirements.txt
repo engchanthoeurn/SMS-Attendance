@@ -1,0 +1,3 @@
+# SMS-Attendance uses Python 3.8+ Standard Library only (zero external pip dependencies!)
+# This guarantees 100% portable, error-free execution on Windows, macOS, Linux, Docker, and Railway.
+# Minimum requirement: Python >= 3.8 (with built-in sqlite3, http.server, hashlib, hmac, json)

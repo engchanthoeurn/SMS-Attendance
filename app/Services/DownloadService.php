@@ -17,17 +17,30 @@ class DownloadService
 
     public function __construct()
     {
-        // Load authorized providers
+        // Load authorized providers (DirectUrlProvider is fallback only)
         $this->providers = [
             new SelfUploadProvider(),
             new CreativeCommonsProvider(),
-            new DirectUrlProvider(),
             new OfficialApiProvider(),
         ];
     }
 
     public function getProvider(string $url): ?ProviderInterface
     {
+        $parsedUrl = parse_url($url);
+        $host = isset($parsedUrl['host']) ? strtolower($parsedUrl['host']) : '';
+        if (str_starts_with($host, 'www.')) {
+            $host = substr($host, 4);
+        }
+
+        // Dynamically block unauthorized platforms
+        $blacklisted = ['youtube.com', 'youtu.be', 'facebook.com', 'tiktok.com'];
+        foreach ($blacklisted as $domain) {
+            if ($host === $domain || str_ends_with($host, '.' . $domain)) {
+                return null;
+            }
+        }
+
         foreach ($this->providers as $provider) {
             if ($provider->canHandle($url)) {
                 return $provider;

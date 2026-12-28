@@ -21,7 +21,18 @@ class FFmpegService
 
     private function findFFmpegBinary(): string
     {
-        // Common paths
+        // Windows check
+        if (str_starts_with(strtoupper(PHP_OS), 'WIN')) {
+            $output = [];
+            $returnVar = 1;
+            @exec('where ffmpeg 2>NUL', $output, $returnVar);
+            if ($returnVar === 0 && !empty($output[0])) {
+                return trim($output[0]);
+            }
+            return '';
+        }
+
+        // Common paths on Unix
         $paths = ['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg'];
         foreach ($paths as $path) {
             if (is_executable($path)) {
@@ -32,7 +43,7 @@ class FFmpegService
         // Check using environment command on Unix
         $output = [];
         $returnVar = 1;
-        @exec('which ffmpeg', $output, $returnVar);
+        @exec('which ffmpeg 2>/dev/null', $output, $returnVar);
         if ($returnVar === 0 && !empty($output[0])) {
             return trim($output[0]);
         }

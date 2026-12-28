@@ -1,28 +1,19 @@
-FROM php:8.3-fpm-alpine
+# SMS-Attendance — Portable Production Dockerfile
+FROM python:3.11-slim
 
-# Install system dependencies, gd extension prerequisites, zip, and ffmpeg
-RUN apk update && apk add --no-cache \
-    build-base \
-    libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    zip \
-    libzip-dev \
-    unzip \
-    git \
-    curl \
-    ffmpeg
+WORKDIR /app
 
-# Configure and install GD and other PHP extensions
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd pdo pdo_mysql zip
+# Copy application source
+COPY server.py ./
+COPY backend/ ./backend/
+COPY database/ ./database/
+COPY public/ ./public/
+COPY database.sql ./
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Create persistent storage directories
+RUN mkdir -p storage/uploads storage/logs
 
-# Set working directory
-WORKDIR /var/www/html
+ENV PORT=8088
+EXPOSE 8088
 
-# Expose port 9000 and start php-fpm server
-EXPOSE 9000
-CMD ["php-fpm"]
+CMD ["python", "-u", "server.py"]

@@ -3,11 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន</title>
+<title>SMS-Attendance — ប្រព័ន្ធគ្រប់គ្រងវត្តមាន និងពិន្ទុសិស្ស</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1E3A8A">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@300;400;500;600;700;800&family=Noto+Serif+Khmer:wght@400;600;700&family=Moul&family=Moulpali&family=Metal&family=Siemreap&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
-<link rel="stylesheet" href="css/styles.css?v=17">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="css/styles.css?v=20">
 <script src="js/sheetjs.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <!-- SheetJS (សម្រាប់​នាំចូល/ទាញយក​ឯកសារ Excel .xlsx) -->
 <script>/* SheetJS XLSX 0.18.5 — bundled inline (no CDN needed) */
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -35,26 +38,70 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 </script>
 <style>
-  /* ===== THEME: ក្តៅសិល្បៈ (Default - Warm Art) ===== */
-  :root, [data-theme="warm"] {
-    --bg-primary: #f5f1e8;
-    --bg-secondary: #ffffff;
-    --bg-sidebar: #2d3e2d;
-    --bg-sidebar-hover: #3a4f3a;
-    --bg-sidebar-active: #d4a574;
-    --text-primary: #1a1a1a;
-    --text-secondary: #5a5a5a;
-    --text-sidebar: #e8e0d0;
-    --text-sidebar-muted: #a8b8a8;
-    --accent: #8b4513;
-    --accent-light: #d4a574;
-    --accent-dark: #5d2f0a;
-    --success: #4a7c3a;
-    --danger: #a63232;
-    --warning: #d49000;
-    --border: #d8cfb8;
-    --shadow: 0 2px 8px rgba(45, 62, 45, 0.08);
-    --shadow-lg: 0 8px 24px rgba(45, 62, 45, 0.12);
+  /* ===== DEFAULT / THEME 3: សិក្សាធិការ និងថ្លៃថ្នូរ (Academic & Prestigious) ===== */
+  :root, html[data-theme="warm"], html[data-theme="academic"] {
+    --bg-primary: #F4F6F9; /* Soft Alabaster */
+    --bg-secondary: #FFFFFF;
+    --bg-sidebar: #1E293B; /* Calm Matte Slate-Navy */
+    --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
+    --bg-sidebar-active: rgba(96, 165, 250, 0.16);
+    --text-primary: #1E293B; /* Deep Charcoal Slate */
+    --text-secondary: #64748B; /* Soft Slate Gray */
+    --text-sidebar: #E2E8F0;
+    --text-sidebar-muted: #94A3B8;
+    --accent: #3B6CA8; /* Soft Academic Blue */
+    --accent-light: #EBF2FA; /* Pale Ice Blue */
+    --accent-dark: #244775; /* Institutional Deep Blue */
+    --success: #2E7D63; /* Calm Sage Emerald */
+    --danger: #C24A4A; /* Soft Muted Crimson */
+    --warning: #B88635; /* Gentle Warm Ochre */
+    --border: #E2E8F0;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+    --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  /* ===== THEME 1: ស្តង់ដារ និងមានវិជ្ជាជីវៈ (Classic & Trustworthy — ណែនាំបំផុត) ===== */
+  html[data-theme="classic"] {
+    --bg-primary: #F8FAFC;
+    --bg-secondary: #FFFFFF;
+    --bg-sidebar: #1E3A8A;
+    --bg-sidebar-hover: rgba(255, 255, 255, 0.1);
+    --bg-sidebar-active: rgba(59, 130, 246, 0.28);
+    --text-primary: #1E293B;
+    --text-secondary: #64748B;
+    --text-sidebar: #EFF6FF;
+    --text-sidebar-muted: #BFDBFE;
+    --accent: #3B82F6;
+    --accent-light: #EFF6FF;
+    --accent-dark: #1E3A8A;
+    --success: #16A34A;
+    --danger: #DC2626;
+    --warning: #F59E0B;
+    --border: #E2E8F0;
+    --shadow: 0 2px 10px rgba(30, 58, 138, 0.05);
+    --shadow-lg: 0 8px 24px rgba(30, 58, 138, 0.1);
+  }
+
+  /* ===== THEME 2: ទំនើប និងស្រស់ស្រាយ (Modern & Fresh) ===== */
+  html[data-theme="modern"] {
+    --bg-primary: #F3F4F6;
+    --bg-secondary: #FFFFFF;
+    --bg-sidebar: #0F766E;
+    --bg-sidebar-hover: rgba(255, 255, 255, 0.12);
+    --bg-sidebar-active: rgba(16, 185, 129, 0.26);
+    --text-primary: #111827;
+    --text-secondary: #6B7280;
+    --text-sidebar: #F0FDFA;
+    --text-sidebar-muted: #99F6E4;
+    --accent: #10B981;
+    --accent-light: #ECFDF5;
+    --accent-dark: #0F766E;
+    --success: #10B981;
+    --danger: #F43F5E;
+    --warning: #F59E0B;
+    --border: #E5E7EB;
+    --shadow: 0 2px 10px rgba(15, 118, 110, 0.05);
+    --shadow-lg: 0 8px 24px rgba(15, 118, 110, 0.1);
   }
 
   /* ===== THEME: សមុទ្រ (Ocean) ===== */
@@ -170,7 +217,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    font-family: 'Noto Sans Khmer', sans-serif;
+    font-family: "Khmer OS Siemreap", "Noto Sans Khmer", sans-serif;
     background: var(--bg-primary);
     color: var(--text-primary);
     line-height: 1.6;
@@ -188,8 +235,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     position: fixed;
     left: 0;
     top: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
     box-shadow: var(--shadow-lg);
     z-index: 100;
     display: flex;
@@ -211,9 +257,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .sidebar-inner {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 280px;
-    min-height: 100vh;
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
     opacity: 1;
     transition: opacity 0.2s ease 0.1s;
   }
@@ -254,36 +302,76 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   .nav-logout-wrapper {
     margin-top: auto;
-    border-top: 1px solid rgba(255,255,255,0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 6px 0;
+    flex-shrink: 0 !important;
   }
 
   .sidebar-header {
-    padding: 24px 20px;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
-    background: linear-gradient(135deg, var(--accent-dark), var(--bg-sidebar));
+    padding: 22px 20px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: transparent;
     position: relative;
-    overflow: hidden;
+    overflow: visible;
     text-align: center;
-  }
-  .sidebar-header::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 140px;
-    height: 140px;
-    background-image: url('Logo.png');
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-    opacity: 0.12;
-    pointer-events: none;
-    z-index: 0;
+    flex-shrink: 0 !important;
   }
   .sidebar-header > * {
     position: relative;
     z-index: 1;
+  }
+
+  /* Transparent Clickable School Logo */
+  .sidebar-logo-container {
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 14px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 14px;
+    transition: transform 0.22s ease;
+  }
+  .sidebar-logo-container:hover {
+    transform: scale(1.04);
+  }
+  .sidebar-logo-container .sidebar-logo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.22));
+    border-radius: 10px;
+  }
+  .sidebar-logo-container .logo-edit-badge {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.62);
+    color: #F8FAFC;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    font-family: 'Khmer OS Siemreap', 'Noto Sans Khmer', sans-serif;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+    backdrop-filter: blur(2px);
+  }
+  .sidebar-logo-container .logo-edit-badge i {
+    font-size: 1rem;
+    color: #93C5FD;
+  }
+  .sidebar-logo-container:hover .logo-edit-badge {
+    opacity: 1;
   }
 
   .sidebar-header h1 {
@@ -377,20 +465,23 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
     color: var(--text-primary);
+    background: var(--bg-primary);
     font-size: 0.9rem;
   }
 
   .theme-option:hover {
-    background: var(--bg-primary);
+    background: var(--accent-light);
+    border-color: var(--accent);
   }
 
   .theme-option.active {
-    background: var(--accent);
-    color: #fff;
+    background: var(--accent) !important;
+    color: #fff !important;
+    border-color: var(--accent) !important;
   }
 
   .theme-option.active .theme-dot {
@@ -407,7 +498,33 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   .nav-menu {
     list-style: none;
-    padding: 12px 0;
+    padding: 10px 0;
+  }
+
+  .sidebar-inner > .nav-menu {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+
+  .sidebar-inner > .nav-menu::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .sidebar-inner > .nav-menu::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .sidebar-inner > .nav-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 99px;
+  }
+
+  .sidebar-inner > .nav-menu::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
   }
 
   .nav-item {
@@ -417,84 +534,71 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .nav-link {
     display: flex;
     align-items: center;
-    padding: 12px 20px;
+    padding: 11px 16px;
     color: var(--text-sidebar);
     cursor: pointer;
-    transition: background 0.25s, color 0.25s;
-    font-family: 'Noto Serif Khmer', serif;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    font-family: 'Khmer OS Siemreap', 'Noto Sans Khmer', sans-serif;
+    font-size: 0.92rem;
     font-weight: 500;
     border-left: none;
     user-select: none;
     position: relative;
     isolation: isolate;
-    border-radius: 8px;
-    margin: 1px 6px;
-    background: var(--bg-sidebar);
+    border-radius: 10px;
+    margin: 3px 12px;
+    background: transparent;
   }
 
-  /* ── gradient lines that grow in from opposite corners on hover ── */
-  .nav-link::after,
-  .nav-link::before {
-    content: '';
-    position: absolute;
-    width: 100%;
-    height: 2px;
-    background: linear-gradient(to right, #ff0000, #00ffff);
-    bottom: 0;
-    left: 0;
-    right: auto;
-    top: auto;
-    opacity: 1;
-    z-index: 1;
-    border-radius: 0;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.4s ease-out;
-  }
-
-  .nav-link::before {
-    top: 0;
-    bottom: auto;
-    transform-origin: left;
-  }
-
-  .nav-link:hover::after,
-  .nav-link:hover::before,
-  .nav-link.active::after,
-  .nav-link.active::before {
-    transform: scaleX(1);
-  }
-
-  /* glow spread behind */
-  .nav-link:hover,
-  .nav-link.active {
+  .nav-link:hover {
     background: var(--bg-sidebar-hover);
-    color: #fff;
+    color: #FFFFFF;
   }
-  
+
+  .nav-link.active {
+    background: var(--bg-sidebar-active);
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 #60A5FA;
+  }
+
+  .nav-link.active .nav-icon {
+    color: #93C5FD;
+  }
+
+  .nav-link.nav-link-logout {
+    color: #FCA5A5 !important;
+  }
+
   .nav-link.nav-link-logout:hover {
-    background: #dc2626 !important; /* Red hover for logout */
-    color: #ffffff !important;
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #FEE2E2 !important;
   }
 
   .nav-link:hover ~ .sub-menu,
   .nav-link.active ~ .sub-menu { /* keep open styling */ }
 
   .nav-icon {
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     margin-right: 12px;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     text-align: center;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    color: var(--text-sidebar-muted);
+    transition: color 0.2s ease;
+  }
+
+  .nav-link:hover .nav-icon {
+    color: #E2E8F0;
   }
 
   .nav-icon svg {
-    width: 21px;
-    height: 21px;
+    width: 19px;
+    height: 19px;
     stroke: currentColor;
     stroke-width: 1.8;
     fill: none;
@@ -504,102 +608,72 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   /* sub-link icons */
   .sub-icon {
-    width: 17px;
-    height: 17px;
-    margin-right: 9px;
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    vertical-align: -3px;
+    opacity: 0.85;
   }
   .sub-icon svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     stroke: currentColor;
     stroke-width: 1.8;
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .sub-link {
-    display: flex;
-    align-items: center;
-  }
 
   .nav-arrow {
     margin-left: auto;
-    transition: transform 0.3s;
-    font-size: 0.8rem;
+    transition: transform 0.25s ease;
+    font-size: 0.85rem;
+    opacity: 0.65;
   }
 
   .nav-item.open .nav-arrow {
     transform: rotate(90deg);
+    opacity: 1;
   }
 
   .sub-menu {
     list-style: none;
-    background: rgba(0,0,0,0.2);
+    background: rgba(15, 23, 42, 0.26);
+    border-radius: 10px;
+    margin: 2px 12px 6px;
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.35s ease-out;
+    transition: max-height 0.3s ease-out, padding 0.2s ease;
+    padding: 0;
   }
 
   .nav-item.open .sub-menu {
-    max-height: 500px;
+    max-height: 520px;
+    padding: 4px 0;
   }
 
   /* ── sub-link ── */
   .sub-link {
-    display: block;
-    padding: 9px 20px 9px 56px;
+    display: flex;
+    align-items: center;
+    padding: 8px 14px 8px 34px;
     color: var(--text-sidebar-muted);
     cursor: pointer;
-    font-size: 0.9rem;
-    font-family: 'Metal', sans-serif;
-    transition: background 0.2s, color 0.2s;
+    font-size: 0.85rem;
+    font-family: 'Khmer OS Siemreap', 'Noto Sans Khmer', sans-serif;
+    transition: background 0.18s ease, color 0.18s ease;
     position: relative;
-    isolation: isolate;
-    border-radius: 7px;
-    margin: 1px 10px 1px 4px;
-    background: rgba(0,0,0,0.25);
+    border-radius: 8px;
+    margin: 2px 6px;
+    background: transparent;
   }
 
-  /* ── gradient lines that grow in from opposite corners on hover ── */
-  .sub-link::after,
-  .sub-link::before {
-    content: '';
-    position: absolute;
-    width: 100%;
-    height: 2px;
-    background: linear-gradient(to right, #ff0000, #00ffff);
-    bottom: 0;
-    left: 0;
-    right: auto;
-    top: auto;
-    opacity: 1;
-    z-index: 1;
-    border-radius: 0;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.4s ease-out;
-  }
-
-  .sub-link::before {
-    top: 0;
-    bottom: auto;
-    transform-origin: left;
-  }
-
-  .sub-link:hover::after,
-  .sub-link:hover::before,
-  .sub-link.active::after,
-  .sub-link.active::before {
-    transform: scaleX(1);
-  }
-
-  .sub-link:hover  { background: var(--bg-sidebar-hover); color: #fff; }
-  .sub-link.active { background: var(--accent); color: #fff; }
+  .sub-link:hover  { background: var(--bg-sidebar-hover); color: #FFFFFF; }
+  .sub-link.active { background: var(--bg-sidebar-active); color: #FFFFFF; font-weight: 600; }
+  .sub-link.active .sub-icon { color: #93C5FD; opacity: 1; }
 
   /* ===== MAIN CONTENT ===== */
   .main {
@@ -2546,6 +2620,80 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 .btn-fancy:active {
     transform: translateY(4px);
 }
+
+  /* ThmorKoul Management custom shell classes aligned with wat_management_system */
+  .shell-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .shell-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: rgba(59, 108, 168, 0.28);
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .btn-shell {
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent);
+    cursor: pointer;
+    transition: background 0.2s ease;
+    font-family: inherit;
+  }
+  .btn-shell:hover {
+    background: var(--accent-dark);
+  }
+  @media (max-width: 1024px) {
+    .card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .card-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Table styling overrides to match ThmorKoul Management */
+  .table-wrapper table thead {
+    background: var(--accent);
+    border-bottom: 3px solid var(--accent-dark);
+  }
+  .table-wrapper table th {
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    font-family: "Khmer OS Siemreap", "Noto Sans Khmer", sans-serif;
+    font-weight: 700;
+  }
+  .table-wrapper table td {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-family: "Khmer OS Siemreap", "Noto Sans Khmer", sans-serif;
+    padding: 10px 12px;
+  }
+  .table-wrapper table tbody tr:hover {
+    background: rgba(180, 83, 9, 0.04) !important;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -2676,7 +2824,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <circle class="lamp-bulb" cx="110" cy="196" r="22" fill="#464b5a"/>
         <path class="lamp-filament" d="M100 196 q10 -14 20 0" stroke="#6c7280" stroke-width="2.5" fill="none" stroke-linecap="round"/>
       </svg>
-      <div class="lamp-hint" id="lamp-hint">ចុច​ដើម្បី​បើក​ភ្លើង 💡</div>
+      <div class="lamp-hint" id="lamp-hint"><i class="fas fa-lightbulb" style="margin-right:6px;color:#fbbf24;"></i>ចុច​ដើម្បី​បើក​ភ្លើង</div>
     </div>
   <div class="auth-box-wrap">
   <div class="auth-box">
@@ -2685,7 +2833,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <!-- BACK FACE: Sign Up -->
     <div class="auth-face auth-face--back">
     <div class="auth-logo"><img src="Logo.png" alt="Logo"></div>
-    <h1 class="auth-title">កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន</h1>
+    <h1 class="auth-title">SMS-Attendance</h1>
 
     <!-- Sign Up Form -->
     <form id="signup-form" class="auth-form" onsubmit="event.preventDefault(); handleSignUp();">
@@ -2753,14 +2901,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <label>ពាក្យសម្ងាត់ *</label>
         <div class="password-wrapper">
           <input type="password" id="su-password" placeholder="យ៉ាងតិច ៤ តួអក្សរ" autocomplete="new-password" required oninput="const v = this.value.trim(); document.getElementById('su-password2-container').style.display = v ? '' : 'none'; document.getElementById('su-password2').required = !!v; if(!v) document.getElementById('su-password2').value = '';">
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('su-password', this)" tabindex="-1">👁️</button>
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('su-password', this)" tabindex="-1" aria-label="បង្ហាញពាក្យសម្ងាត់"><i class="fas fa-eye"></i></button>
         </div>
       </div>
       <div class="auth-field" id="su-password2-container" style="display: none;">
         <label>បញ្ជាក់ពាក្យសម្ងាត់ *</label>
         <div class="password-wrapper">
           <input type="password" id="su-password2" placeholder="វាយម្ដងទៀត" autocomplete="new-password" required>
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('su-password2', this)" tabindex="-1">👁️</button>
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('su-password2', this)" tabindex="-1" aria-label="បង្ហាញពាក្យសម្ងាត់"><i class="fas fa-eye"></i></button>
         </div>
       </div>
       <button type="submit" class="cta cta-signup">
@@ -2782,7 +2930,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <!-- FRONT FACE: Login -->
     <div class="auth-face auth-face--front">
     <div class="auth-logo"><img src="Logo.png" alt="Logo"></div>
-    <h1 class="auth-title">កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន</h1>
+    <h1 class="auth-title">SMS-Attendance</h1>
 
     <!-- Login Form -->
     <form id="login-form" class="auth-form" onsubmit="event.preventDefault(); handleLogin();">
@@ -2795,12 +2943,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <label>ពាក្យសម្ងាត់</label>
         <div class="password-wrapper">
           <input type="password" id="li-password" placeholder="ពាក្យសម្ងាត់" autocomplete="current-password" required>
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('li-password', this)" tabindex="-1">👁️</button>
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('li-password', this)" tabindex="-1" aria-label="បង្ហាញពាក្យសម្ងាត់"><i class="fas fa-eye"></i></button>
         </div>
       </div>
       <div id="login-error" class="auth-error" style="display:none;"></div>
       <button type="submit" class="btn btn-fancy first auth-btn">
-        <span>🔓</span> <span class="fancy-text">ចូលប្រើ</span>
+        <i class="fas fa-right-to-bracket"></i> <span class="fancy-text">ចូលប្រើ</span>
       </button>
       <button type="button" class="auth-link" onclick="showSignUpForm()" style="margin-top: 10px;">គ្មានគណនី? បង្កើតគណនីថ្មី</button>
       <button type="button" class="auth-link" onclick="alert('សូមទាក់ទងលោក Vthe ដើម្បីទទួលបានពាក្យសម្ងាត់ថ្មី។')">ភ្លេចពាក្យសម្ងាត់? សូមទាក់ទង Admin</button>
@@ -2811,7 +2959,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   </div><!-- end auth-box -->
   </div><!-- end auth-box-wrap -->
   </div><!-- end auth-stage -->
-  <div class="auth-footer">Create by Vthe</div>
+  <div class="auth-footer">SMS-Attendance · Student Management & Smart QR Attendance</div>
 </div>
 
 <!-- ===== APP (hidden until login) ===== -->
@@ -2827,8 +2975,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 <aside class="sidebar" id="sidebar">
 <div class="sidebar-inner">
   <div class="sidebar-header">
-    <h1 id="sidebar-class-name">ថ្នាក់ទី ៧A</h1>
-    <div class="subtitle" id="sidebar-teacher-name">កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន</div>
+    <div class="sidebar-logo-container" id="sidebar-logo-container" onclick="triggerSidebarLogoUpload()" title="ចុចដើម្បីផ្លាស់ប្តូររូបសញ្ញាសាលា">
+      <img id="sidebar-logo-img" src="Logo.png" onerror="this.onerror=null;this.src='https://placehold.co/180x180/1E293B/E2E8F0?text=Logo';" alt="Logo" class="sidebar-logo">
+      <span class="logo-edit-badge"><i class="fas fa-camera"></i><span>ប្ដូរ Logo</span></span>
+    </div>
+    <input type="file" id="sidebar-logo-upload" accept="image/*" style="display:none" onchange="handleSidebarLogoChange(this)">
+    <div id="sidebar-school-title" style="font-family:'Moul','Khmer OS Muol',serif; font-size:1.05rem; color:#F1F5F9; margin: 0; line-height: 1.5; letter-spacing: 0.2px;">សាលារៀន</div>
   </div>
   <ul class="nav-menu">
     <li class="nav-item">
@@ -2849,7 +3001,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <li class="sub-link" data-page="students-dropped"><span class="sub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><line x1="17" y1="11" x2="23" y2="17"/><line x1="23" y1="11" x2="17" y2="17"/></svg></span>សិស្សបោះបង់</li>
         <li class="sub-link" data-page="students-print"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M6 9V4h12v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 17h10v4H7z"/><circle cx="16.5" cy="12" r="0.6" fill="currentColor" stroke="none"/></svg></span>ព្រីនបញ្ជីសិស្ស</li>
         <li class="sub-link" data-page="students-age-stats"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>ស្ថិតិសិស្សតាមអាយុ</li>
-        <li class="sub-link" data-page="students-cards"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M13 9h5M13 13h3M6 18h12"/></svg></span>ព្រីនកាតសិស្ស</li>
+        <li class="sub-link" data-page="students-cards"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M13 9h5M13 13h3M6 18h12"/></svg></span>ព្រីនកាត QR សិស្ស</li>
       </ul>
     </li>
 
@@ -2860,8 +3012,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <span class="nav-arrow">›</span>
       </div>
       <ul class="sub-menu">
+        <li class="sub-link" data-page="attendance-qr"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg></span>ស្កេនវត្តមាន QR (GPS)</li>
         <li class="sub-link" data-page="attendance-daily"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><rect x="7.5" y="12" width="4" height="4" rx="0.8"/></svg></span>អវត្តមានប្រចាំថ្ងៃ</li>
         <li class="sub-link" data-page="attendance-monthly"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/></svg></span>អវត្តមានប្រចាំខែ</li>
+        <li class="sub-link" data-page="attendance-moeys-reports"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>របាយការណ៍ក្រសួង (ត្រីមាស)</li>
         <li class="sub-link" data-page="attendance-semester"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M8 14h8"/></svg></span>អវត្តមានប្រចាំឆមាស</li>
         <li class="sub-link" data-page="attendance-yearly"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M9 13l1.5 4 1.5-4M14 13v4"/></svg></span>អវត្តមានប្រចាំឆ្នាំ</li>
       </ul>
@@ -2883,6 +3037,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         <li class="sub-link" data-page="exam-semester2"><span class="sub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M9 13.5L8 21l4-2 4 2-1-7.5"/></svg></span>ពិន្ទុប្រឡងឆមាសទី២</li>
         <li class="sub-link" data-page="exam-semester2-avg"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M17 5H7l5 7-5 7h10"/></svg></span>មធ្យម.ពិន្ទុប្រចាំឆ២</li>
         <li class="sub-link" data-page="exam-yearly"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3"/><path d="M10 14h4M12 14v4M9 21h6M10 21v-3h4v3"/></svg></span>ដំណាច់ឆ្នាំ</li>
+        <li class="sub-link" data-page="exam-attendance-link"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>ភ្ជាប់វត្តមាន-ពិន្ទុ (MoEYS)</li>
       </ul>
     </li>
 
@@ -2920,6 +3075,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     </li>
 
     <li class="nav-item">
+      <div class="nav-link" data-page="rbac-permissions">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <span>សិទ្ធិប្រើប្រាស់ (RBAC)</span>
+      </div>
+    </li>
+
+    <li class="nav-item">
       <div class="nav-link" data-page="monitor-management">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4"/><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M17 14a4 4 0 0 1 4 4v2"/></svg></span>
         <span>ប្រធានថ្នាក់</span>
@@ -2928,7 +3090,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
     <li class="nav-item">
       <div class="nav-link" data-page="settings">
-        <span class="nav-icon"><svg viewBox="0 0 30 30" style="fill:currentColor;stroke:none;"><path d="M15 2C14.448 2 14 2.448 14 3L14 3.171875C14 3.649875 13.663406 4.0763437 13.191406 4.1523438C12.962406 4.1893437 12.735719 4.2322031 12.511719 4.2832031C12.047719 4.3892031 11.578484 4.1265 11.396484 3.6875L11.330078 3.53125C11.119078 3.02125 10.534437 2.7782344 10.023438 2.9902344C9.5134375 3.2012344 9.2704219 3.785875 9.4824219 4.296875L9.5488281 4.4570312C9.7328281 4.8970313 9.5856875 5.4179219 9.1796875 5.6699219C8.9836875 5.7919219 8.7924688 5.9197344 8.6054688 6.0527344C8.2174688 6.3297344 7.68075 6.2666875 7.34375 5.9296875L7.2226562 5.8085938C6.8316562 5.4175937 6.1985937 5.4175938 5.8085938 5.8085938C5.4185938 6.1995938 5.4185938 6.8326563 5.8085938 7.2226562L5.9296875 7.34375C6.2666875 7.68075 6.3297344 8.2164688 6.0527344 8.6054688C5.9197344 8.7924687 5.7919219 8.9836875 5.6699219 9.1796875C5.4179219 9.5856875 4.8960781 9.7337812 4.4550781 9.5507812L4.296875 9.484375C3.786875 9.273375 3.2002813 9.5153906 2.9882812 10.025391C2.7772813 10.535391 3.0192969 11.120031 3.5292969 11.332031L3.6855469 11.396484C4.1245469 11.578484 4.3892031 12.047719 4.2832031 12.511719C4.2322031 12.735719 4.1873906 12.962406 4.1503906 13.191406C4.0753906 13.662406 3.649875 14 3.171875 14L3 14C2.448 14 2 14.448 2 15C2 15.552 2.448 16 3 16L3.171875 16C3.649875 16 4.0763437 16.336594 4.1523438 16.808594C4.1893437 17.037594 4.2322031 17.264281 4.2832031 17.488281C4.3892031 17.952281 4.1265 18.421516 3.6875 18.603516L3.53125 18.669922C3.02125 18.880922 2.7782344 19.465563 2.9902344 19.976562C3.2012344 20.486563 3.785875 20.729578 4.296875 20.517578L4.4570312 20.451172C4.8980312 20.268172 5.418875 20.415312 5.671875 20.820312C5.793875 21.016313 5.9206875 21.208484 6.0546875 21.396484C6.3316875 21.784484 6.2686406 22.321203 5.9316406 22.658203L5.8085938 22.779297C5.4175937 23.170297 5.4175938 23.803359 5.8085938 24.193359C6.1995938 24.583359 6.8326562 24.584359 7.2226562 24.193359L7.3457031 24.072266C7.6827031 23.735266 8.2174688 23.670266 8.6054688 23.947266C8.7934688 24.081266 8.9856406 24.210031 9.1816406 24.332031C9.5866406 24.584031 9.7357344 25.105875 9.5527344 25.546875L9.4863281 25.705078C9.2753281 26.215078 9.5173438 26.801672 10.027344 27.013672C10.537344 27.224672 11.121984 26.982656 11.333984 26.472656L11.398438 26.316406C11.580438 25.877406 12.049672 25.61275 12.513672 25.71875C12.737672 25.76975 12.964359 25.814562 13.193359 25.851562C13.662359 25.924562 14 26.350125 14 26.828125L14 27C14 27.552 14.448 28 15 28C15.552 28 16 27.552 16 27L16 26.828125C16 26.350125 16.336594 25.923656 16.808594 25.847656C17.037594 25.810656 17.264281 25.767797 17.488281 25.716797C17.952281 25.610797 18.421516 25.8735 18.603516 26.3125L18.669922 26.46875C18.880922 26.97875 19.465563 27.221766 19.976562 27.009766C20.486563 26.798766 20.729578 26.214125 20.517578 25.703125L20.451172 25.542969C20.268172 25.101969 20.415312 24.581125 20.820312 24.328125C21.016313 24.206125 21.208484 24.079312 21.396484 23.945312C21.784484 23.668312 22.321203 23.731359 22.658203 24.068359L22.779297 24.191406C23.170297 24.582406 23.803359 24.582406 24.193359 24.191406C24.583359 23.800406 24.584359 23.167344 24.193359 22.777344L24.072266 22.654297C23.735266 22.317297 23.670266 21.782531 23.947266 21.394531C24.081266 21.206531 24.210031 21.014359 24.332031 20.818359C24.584031 20.413359 25.105875 20.264266 25.546875 20.447266L25.705078 20.513672C26.215078 20.724672 26.801672 20.482656 27.013672 19.972656C27.224672 19.462656 26.982656 18.878016 26.472656 18.666016L26.316406 18.601562C25.877406 18.419563 25.61275 17.950328 25.71875 17.486328C25.76975 17.262328 25.814562 17.035641 25.851562 16.806641C25.924562 16.337641 26.350125 16 26.828125 16L27 16C27.552 16 28 15.552 28 15C28 14.448 27.552 14 27 14L26.828125 14C26.350125 14 25.923656 13.663406 25.847656 13.191406C25.810656 12.962406 25.767797 12.735719 25.716797 12.511719C25.610797 12.047719 25.8735 11.578484 26.3125 11.396484L26.46875 11.330078C26.97875 11.119078 27.221766 10.534437 27.009766 10.023438C26.798766 9.5134375 26.214125 9.2704219 25.703125 9.4824219L25.542969 9.5488281C25.101969 9.7318281 24.581125 9.5846875 24.328125 9.1796875C24.206125 8.9836875 24.079312 8.7915156 23.945312 8.6035156C23.668312 8.2155156 23.731359 7.6787969 24.068359 7.3417969L24.191406 7.2207031C24.582406 6.8297031 24.582406 6.1966406 24.191406 5.8066406C23.800406 5.4156406 23.167344 5.4156406 22.777344 5.8066406L22.65625 5.9296875C22.31925 6.2666875 21.782531 6.3316875 21.394531 6.0546875C21.206531 5.9206875 21.014359 5.7919219 20.818359 5.6699219C20.413359 5.4179219 20.266219 4.8960781 20.449219 4.4550781L20.515625 4.296875C20.726625 3.786875 20.484609 3.2002812 19.974609 2.9882812C19.464609 2.7772813 18.879969 3.0192969 18.667969 3.5292969L18.601562 3.6855469C18.419563 4.1245469 17.950328 4.3892031 17.486328 4.2832031C17.262328 4.2322031 17.035641 4.1873906 16.806641 4.1503906C16.336641 4.0753906 16 3.649875 16 3.171875L16 3C16 2.448 15.552 2 15 2 z M 15 7C19.078645 7 22.438586 10.054876 22.931641 14L16.728516 14 A 2 2 0 0 0 15 13 A 2 2 0 0 0 14.998047 13L11.896484 7.625C12.850999 7.222729 13.899211 7 15 7 z M 10.169922 8.6328125L13.269531 14 A 2 2 0 0 0 13 15 A 2 2 0 0 0 13.269531 15.996094L10.167969 21.365234C8.2464258 19.903996 7 17.600071 7 15C7 12.398945 8.2471371 10.093961 10.169922 8.6328125 z M 16.730469 16L22.931641 16C22.438586 19.945124 19.078645 23 15 23C13.899211 23 12.850999 22.777271 11.896484 22.375L14.998047 17 A 2 2 0 0 0 15 17 A 2 2 0 0 0 16.730469 16 z"/></svg></span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
         <span>ការកំណត់</span>
       </div>
     </li>
@@ -2944,9 +3106,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   <div class="nav-logout-wrapper">
     <ul class="nav-menu" style="padding: 8px 0;">
       <li class="nav-item">
-        <div class="nav-link nav-link-logout btn-fancy second" onclick="handleLogout()">
+        <div class="nav-link nav-link-logout" onclick="handleLogout()">
           <span class="nav-icon" style="color: inherit;"><svg viewBox="0 0 24 24"><path d="M14 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8"/><path d="M17 16l4-4-4-4"/><path d="M21 12H9"/></svg></span>
-          <span class="fancy-text">ចាកចេញ</span>
+          <span>ចាកចេញ</span>
         </div>
       </li>
     </ul>
@@ -2988,7 +3150,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 <div class="toast" id="toast"></div>
 
 <script src="js/momentkh.js"></script>
-<script src="js/app.js?v=22"></script>
+<script src="js/app.js?v=26"></script>
+<script src="js/sms_attendance_modules.js?v=3"></script>
 <script>/* Khmer Lunar (Chhankitek) — @thyrith/momentkh v3.0.3, MIT, embedded offline */
 (function (root, factory) {
   if (typeof define === 'function' && define.amd) {

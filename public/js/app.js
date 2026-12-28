@@ -238,7 +238,7 @@ async function handleLogin() {
         } else {
           const errMsg = data.error || 'ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ';
           alert('បញ្ហាពី Server: ' + errMsg);
-          errEl.textContent = '❌ ' + errMsg;
+          errEl.innerHTML = '<i class="fas fa-circle-exclamation official-icon"></i>' + escapeHtml(errMsg);
           errEl.style.display = 'block';
         }
       } catch (e) {
@@ -253,14 +253,14 @@ async function handleLogin() {
           showToast('✅ ចូលគណនី (Offline Mode)');
           enterApp();
         } else {
-          errEl.textContent = '❌ មិនអាចភ្ជាប់ទៅ Server (គ្មានទិន្នន័យ Offline ទេ)';
+          errEl.innerHTML = '<i class="fas fa-circle-exclamation official-icon"></i>មិនអាចភ្ជាប់ទៅ Server (គ្មានទិន្នន័យ Offline ទេ)';
           errEl.style.display = 'block';
         }
       }
     } catch (err) {
       console.error(err);
       alert('មានបញ្ហា (Error): ' + err.message + '\nសូមសាកល្បងប្រើលើ localhost ឬ https');
-      errEl.textContent = '❌ មានបញ្ហា: ' + err.message;
+      errEl.innerHTML = '<i class="fas fa-circle-exclamation official-icon"></i>មានបញ្ហា: ' + escapeHtml(err.message);
       errEl.style.display = 'block';
     }
   });
@@ -274,7 +274,7 @@ function handleLogout() {
     overlay.style.display = 'flex';
     overlay.classList.remove('lit'); // ចាប់ផ្ដើម​ជា​ផ្ទាំង​ងងឹត​វិញ (ភ្លើង​បិទ)
     const hint = document.getElementById('lamp-hint');
-    if (hint) hint.textContent = 'ចុច​ដើម្បី​បើក​ភ្លើង 💡';
+    if (hint) hint.innerHTML = '<i class="fas fa-lightbulb" style="margin-right:6px;color:#fbbf24;"></i>ចុច​ដើម្បី​បើក​ភ្លើង';
     document.getElementById('app-container').classList.add('hidden');
     // សម្អាតប្រអប់ login
     document.getElementById('li-username').value = '';
@@ -291,7 +291,7 @@ function toggleLampLight() {
   if (!overlay) return;
   const lit = overlay.classList.toggle('lit');
   const hint = document.getElementById('lamp-hint');
-  if (hint) hint.textContent = lit ? 'ចុច​ដើម្បី​បិទ​ភ្លើង' : 'ចុច​ដើម្បី​បើក​ភ្លើង 💡';
+  if (hint) hint.innerHTML = lit ? '<i class="fas fa-power-off" style="margin-right:6px;"></i>ចុច​ដើម្បី​បិទ​ភ្លើង' : '<i class="fas fa-lightbulb" style="margin-right:6px;color:#fbbf24;"></i>ចុច​ដើម្បី​បើក​ភ្លើង';
   if (lit) {
     setTimeout(() => {
       const u = document.getElementById('li-username');
@@ -319,22 +319,101 @@ function enterApp() {
    THEME MANAGEMENT
    ======================================================== */
 const THEME_KEY = 'classroom_7a_theme';
+const CUSTOM_COLORS_KEY = 'classroom_custom_colors';
 const THEMES = {
-  warm: '🎨',
-  ocean: '🌊',
-  forest: '🌲',
-  sunset: '🌅',
-  coffee: '☕',
-  dark: '🌙'
+  classic: '<i class="fas fa-university"></i>',
+  modern: '<i class="fas fa-leaf"></i>',
+  academic: '<i class="fas fa-graduation-cap"></i>',
+  warm: '<i class="fas fa-graduation-cap"></i>',
+  ocean: '<i class="fas fa-water"></i>',
+  forest: '<i class="fas fa-tree"></i>',
+  sunset: '<i class="fas fa-sun"></i>',
+  coffee: '<i class="fas fa-mug-hot"></i>',
+  dark: '<i class="fas fa-moon"></i>'
 };
 
-function setTheme(themeName) {
-  if (!THEMES[themeName]) themeName = 'warm';
+function clearCustomColorVars() {
+  const root = document.documentElement.style;
+  ['--bg-sidebar', '--accent', '--accent-dark', '--warning', '--bg-primary', '--text-primary', '--bg-sidebar-active'].forEach(v => root.removeProperty(v));
+}
+
+function applyCustomColors(colors, persist = false) {
+  if (!colors || typeof colors !== 'object') return;
+  const root = document.documentElement.style;
+  if (colors.sidebar) root.setProperty('--bg-sidebar', colors.sidebar);
+  if (colors.primary) {
+    root.setProperty('--accent-dark', colors.primary);
+    if (!colors.sidebar) root.setProperty('--bg-sidebar', colors.primary);
+  }
+  if (colors.secondary) {
+    root.setProperty('--accent', colors.secondary);
+    root.setProperty('--bg-sidebar-active', colors.secondary + '33');
+  }
+  if (colors.accent) root.setProperty('--warning', colors.accent);
+  if (colors.background) root.setProperty('--bg-primary', colors.background);
+  if (colors.text) root.setProperty('--text-primary', colors.text);
+
+  if (persist) {
+    try { localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(colors)); } catch (e) {}
+    if (typeof appData !== 'undefined' && appData && appData.settings) {
+      appData.settings.customColors = colors;
+    }
+  }
+}
+
+function onCustomColorInput() {
+  const colors = {
+    primary: document.getElementById('cp-primary')?.value || '#1E3A8A',
+    sidebar: document.getElementById('cp-primary')?.value || '#1E3A8A',
+    secondary: document.getElementById('cp-secondary')?.value || '#3B82F6',
+    accent: document.getElementById('cp-accent')?.value || '#F59E0B',
+    background: document.getElementById('cp-bg')?.value || '#F8FAFC',
+    text: document.getElementById('cp-text')?.value || '#1E293B',
+  };
+  applyCustomColors(colors, true);
+  // Update hex labels live
+  const map = { 'cp-primary-hex': colors.primary, 'cp-secondary-hex': colors.secondary, 'cp-accent-hex': colors.accent, 'cp-bg-hex': colors.background, 'cp-text-hex': colors.text };
+  Object.entries(map).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.textContent = val.toUpperCase(); });
+}
+
+function resetCustomColors() {
+  clearCustomColorVars();
+  try { localStorage.removeItem(CUSTOM_COLORS_KEY); } catch (e) {}
+  if (typeof appData !== 'undefined' && appData && appData.settings) {
+    delete appData.settings.customColors;
+    saveData();
+  }
+  setTheme('classic');
+  if (document.getElementById('settings-form')) renderSettings();
+  showToast('បានត្រឡប់ពណ៌ប្រព័ន្ធទៅលំនាំដើម (Classic)');
+}
+
+function resetSchoolLogo() {
+  if (typeof appData !== 'undefined' && appData && appData.settings) {
+    delete appData.settings.schoolLogo;
+    saveData();
+  }
+  try { localStorage.removeItem('classroom_custom_logo'); } catch (e) {}
+  applyCustomSchoolLogo();
+  if (document.getElementById('settings-form')) renderSettings();
+  showToast('បានត្រឡប់រូបសញ្ញាសាលាទៅលំនាំដើម');
+}
+
+function setTheme(themeName, keepCustom = false) {
+  if (!THEMES[themeName]) themeName = 'classic';
+  if (!keepCustom) {
+    clearCustomColorVars();
+    try { localStorage.removeItem(CUSTOM_COLORS_KEY); } catch (e) {}
+    if (typeof appData !== 'undefined' && appData && appData.settings) {
+      delete appData.settings.customColors;
+      appData.settings.theme = themeName;
+    }
+  }
   document.documentElement.setAttribute('data-theme', themeName);
   try { localStorage.setItem(THEME_KEY, themeName); } catch(e) {}
   
   const icon = document.getElementById('theme-current-icon');
-  if (icon) icon.textContent = THEMES[themeName];
+  if (icon) icon.innerHTML = THEMES[themeName];
 
   document.querySelectorAll('.theme-option').forEach(el => {
     el.classList.toggle('active', el.dataset.themeVal === themeName);
@@ -342,6 +421,24 @@ function setTheme(themeName) {
   
   const menu = document.getElementById('theme-menu');
   if (menu) menu.classList.remove('open');
+
+  // Sync color pickers in Settings if open
+  if (document.getElementById('cp-primary') && !keepCustom) {
+    const cs = getComputedStyle(document.documentElement);
+    const sync = (id, hexId, varName, fallback) => {
+      const val = (cs.getPropertyValue(varName) || '').trim();
+      const hex = /^#[0-9a-f]{6}$/i.test(val) ? val : fallback;
+      const inp = document.getElementById(id);
+      const lbl = document.getElementById(hexId);
+      if (inp) inp.value = hex;
+      if (lbl) lbl.textContent = hex.toUpperCase();
+    };
+    sync('cp-primary', 'cp-primary-hex', '--bg-sidebar', '#1E3A8A');
+    sync('cp-secondary', 'cp-secondary-hex', '--accent', '#3B82F6');
+    sync('cp-accent', 'cp-accent-hex', '--warning', '#F59E0B');
+    sync('cp-bg', 'cp-bg-hex', '--bg-primary', '#F8FAFC');
+    sync('cp-text', 'cp-text-hex', '--text-primary', '#1E293B');
+  }
 }
 
 function toggleThemeMenu() {
@@ -350,9 +447,12 @@ function toggleThemeMenu() {
 }
 
 function loadTheme() {
-  let saved = 'warm';
-  try { saved = localStorage.getItem(THEME_KEY) || 'warm'; } catch(e) {}
-  setTheme(saved);
+  let saved = 'classic';
+  try { saved = localStorage.getItem(THEME_KEY) || 'classic'; } catch(e) {}
+  let savedCustom = null;
+  try { savedCustom = JSON.parse(localStorage.getItem(CUSTOM_COLORS_KEY) || 'null'); } catch(e) {}
+  setTheme(saved, !!savedCustom);
+  if (savedCustom) applyCustomColors(savedCustom, false);
 }
 
 // បិទ theme menu ពេលចុចខាងក្រៅ
@@ -390,8 +490,8 @@ async function fetchWithTimeout(resource, options = {}) {
 
 // វគ្គស្រង់វត្តមាន: 'morning' = ព្រឹក, 'afternoon' = រសៀល
 const ATT_SESSIONS = [
-  { key: 'morning',   label: '🌅 ព្រឹក'   },
-  { key: 'afternoon', label: '🌞 រសៀល' }
+  { key: 'morning',   label: 'ព្រឹក',  icon: 'fas fa-sun' },
+  { key: 'afternoon', label: 'រសៀល', icon: 'fas fa-cloud-sun' }
 ];
 
 /* --------------------------------------------------------
@@ -1152,7 +1252,7 @@ function showAbsenceDetailModal(studentId) {
                 <td>${toKhmerNum(i + 1)}</td>
                 <td>${formatAbsenceDate(e.date)}</td>
                 <td>${e.sessionLabel}</td>
-                <td><span class="abs-type-badge ${e.status}">${e.status === 'absent' ? '✗ អវត្តមាន' : 'P មានច្បាប់'}</span></td>
+                <td><span class="abs-type-badge ${e.status}">${e.status === 'absent' ? '<i class="fas fa-xmark official-icon"></i>អវត្តមាន' : '<i class="fas fa-file-signature official-icon"></i>មានច្បាប់'}</span></td>
               </tr>`).join('')}
           </tbody>
         </table>
@@ -1169,7 +1269,7 @@ function showAbsenceDetailModal(studentId) {
     <div class="modal" style="max-width: 640px;">
       <div class="modal-header">
         <div class="modal-title">ព័ត៌មាន​លម្អិត​នៃ​ការ​អវត្តមាន</div>
-        <button class="btn btn-secondary btn-sm" onclick="closeAbsenceDetailModal()">✕ បិទ</button>
+        <button class="btn btn-secondary btn-sm" onclick="closeAbsenceDetailModal()"><i class="fas fa-xmark official-icon"></i>បិទ</button>
       </div>
       <div class="abs-detail-header">
         ${photoHtml}
@@ -1181,7 +1281,7 @@ function showAbsenceDetailModal(studentId) {
         </div>
       </div>
       <div class="abs-detail-stats">
-        <span class="abs-stat-pill absent">✗ អវត្តមាន ៖ ${toKhmerNum(details.absent)} លើក</span>
+        <span class="abs-stat-pill absent"><i class="fas fa-xmark official-icon"></i>អវត្តមាន ៖ ${toKhmerNum(details.absent)} លើក</span>
         <span class="abs-stat-pill permission">P មានច្បាប់ ៖ ${toKhmerNum(details.permission)} លើក</span>
         <span class="abs-stat-pill total">សរុប ៖ ${toKhmerNum(details.total)} លើក</span>
       </div>
@@ -1213,7 +1313,7 @@ function renderTopAbsentWidget(genderFilter, label, color) {
       <div class="top-absent-info">
         <div class="top-absent-name">${escapeHtml(x.student.nameKh)}</div>
         <div class="top-absent-detail">
-          <span class="top-absent-badge absent-badge">✗ ${x.absent}</span>
+          <span class="top-absent-badge absent-badge"><i class="fas fa-xmark" style="margin-right:3px;"></i>${x.absent}</span>
           <span class="top-absent-badge perm-badge">P ${x.permission}</span>
         </div>
       </div>
@@ -1256,62 +1356,70 @@ function renderDashboard() {
 
   document.getElementById('main-content').innerHTML = `
   <div class="page-dashboard">
-    <div class="page-header">
-      <h2 class="page-title">ទំព័រដើម</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent-dark); font-size: 1.6rem; margin: 0;"><i class="fas fa-school official-icon" style="color: var(--accent);"></i>ផ្ទាំងគ្រប់គ្រងទូទៅ</h2>
       <div class="page-actions">
-        <span style="color: var(--text-secondary); font-size: 0.9rem;">ឆ្នាំសិក្សា ${appData.settings.schoolYear}</span>
+        <span style="background: var(--accent-dark); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; font-family:'Siemreap', sans-serif; border: 1.5px solid var(--accent);"><i class="fas fa-calendar-alt official-icon"></i>ឆ្នាំសិក្សា ${toKhmerNum(appData.settings.schoolYear)}</span>
       </div>
     </div>
 
-    <div class="stats-grid">
-      <div class="stat-card" style="background: linear-gradient(135deg, #4776E6cc, #8E54E9cc); color: white; border: none; box-shadow: 0 8px 15px rgba(71,118,230,0.2);">
-        <div class="stat-label" style="color: rgba(255,255,255,0.9);">សិស្សសរុប</div>
-        <div class="stat-value">${total}</div>
+    <div class="card-grid">
+      <div class="shell-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+        <div class="dash-stat-icon dash-stat-icon--primary"><i class="fas fa-user-graduate"></i></div>
+        <div style="font-family: 'Moul', 'Khmer OS Muol', serif; font-size: 1.6rem; color: var(--accent); margin-bottom: 4px;">
+          ${toKhmerNum2(total)} នាក់
+        </div>
+        <div style="font-family: 'Khmer OS Siemreap', sans-serif; font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">សិស្សសរុប</div>
       </div>
 
-      <div class="stat-card" style="background: linear-gradient(135deg, #00c6ffcc, #0072ffcc); color: white; border: none; box-shadow: 0 8px 15px rgba(0,198,255,0.2);">
-        <div class="stat-label" style="color: rgba(255,255,255,0.9);">សិស្សស្រី</div>
-        <div class="stat-value">${female}</div>
+      <div class="shell-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+        <div class="dash-stat-icon dash-stat-icon--female"><i class="fas fa-person-dress"></i></div>
+        <div style="font-family: 'Moul', 'Khmer OS Muol', serif; font-size: 1.6rem; color: #B0577F; margin-bottom: 4px;">
+          ${toKhmerNum2(female)} នាក់
+        </div>
+        <div style="font-family: 'Khmer OS Siemreap', sans-serif; font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">សិស្សស្រី</div>
       </div>
 
-      <div class="stat-card" style="background: linear-gradient(135deg, #f12711cc, #f5af19cc); color: white; border: none; box-shadow: 0 8px 15px rgba(241,39,17,0.2);">
-        <div class="stat-label" style="color: rgba(255,255,255,0.9);">អវត្តមានថ្ងៃនេះ</div>
-        <div class="stat-value">${absentToday}</div>
+      <div class="shell-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+        <div class="dash-stat-icon dash-stat-icon--danger"><i class="fas fa-user-xmark"></i></div>
+        <div style="font-family: 'Moul', 'Khmer OS Muol', serif; font-size: 1.6rem; color: var(--danger); margin-bottom: 4px;">
+          ${toKhmerNum2(absentToday)} នាក់
+        </div>
+        <div style="font-family: 'Khmer OS Siemreap', sans-serif; font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">អវត្តមានថ្ងៃនេះ</div>
       </div>
 
-      <div class="stat-card" style="background: linear-gradient(135deg, #00b09bcc, #96c93dcc); color: white; border: none; box-shadow: 0 8px 15px rgba(0,176,155,0.2);">
-        <div class="stat-label" style="color: rgba(255,255,255,0.9);">សុំច្បាប់ថ្ងៃនេះ</div>
-        <div class="stat-value">${permToday}</div>
+      <div class="shell-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+        <div class="dash-stat-icon dash-stat-icon--success"><i class="fas fa-file-signature"></i></div>
+        <div style="font-family: 'Moul', 'Khmer OS Muol', serif; font-size: 1.6rem; color: var(--success); margin-bottom: 4px;">
+          ${toKhmerNum2(permToday)} នាក់
+        </div>
+        <div style="font-family: 'Khmer OS Siemreap', sans-serif; font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">សុំច្បាប់ថ្ងៃនេះ</div>
       </div>
     </div>
 
     <!-- ===== DROPPED + QUICK GUIDE SIDE BY SIDE ===== -->
-    <div style="display:flex;gap:16px;margin-bottom:24px;align-items:stretch;">
+    <div style="display:flex;gap:16px;margin-bottom:24px;align-items:stretch;flex-wrap:wrap;">
 
       ${droppedTotal > 0 ? `
       <!-- DROPPED STUDENTS SMART CARD -->
-      <div onclick="navigate('students-dropped')" style="
-        flex:1;min-width:0;background:var(--bg-secondary);border-radius:12px;
-        border:1.5px solid #e53935;box-shadow:var(--shadow);padding:0;
-        cursor:pointer;overflow:hidden;transition:box-shadow 0.2s;
-      " onmouseover="this.style.boxShadow='0 4px 18px rgba(229,57,53,0.18)'" onmouseout="this.style.boxShadow='var(--shadow)'">
-        <div style="background:linear-gradient(90deg,#c62828cc,#e53935cc);padding:11px 16px;display:flex;align-items:center;justify-content:space-between;">
+      <div onclick="navigate('students-dropped')" class="shell-card" style="flex:1; min-width:300px; padding:0; cursor:pointer;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='none'">
+        <div style="background:linear-gradient(135deg, #A93F3F, #C25959);padding:11px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);">
           <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:1.2rem;">🚫</span>
-            <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Noto Serif Khmer',serif;">សិស្សបោះបង់ការសិក្សា</span>
+            <i class="fas fa-user-slash" style="color:#fff;font-size:1.05rem;"></i>
+            <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Moul','Khmer OS Muol',serif;">សិស្សបោះបង់ការសិក្សា</span>
           </div>
-          <span style="color:rgba(255,255,255,0.8);font-size:0.75rem;white-space:nowrap;">មើលបញ្ជី →</span>
+          <span style="color:rgba(255,255,255,0.85);font-size:0.75rem;white-space:nowrap;font-family:'Siemreap',sans-serif;">មើលបញ្ជី →</span>
         </div>
-        <div style="padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:0;align-items:center;">
-          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#c62828cc,#e53935cc);color:#fff;margin-right:14px;flex-shrink:0;">
-            <div style="font-size:1.8rem;font-weight:800;line-height:1;font-family:'Noto Serif Khmer',serif;">${droppedTotal}</div>
-            <div style="font-size:0.62rem;opacity:0.9;">នាក់</div>
+        <div style="padding:16px;display:grid;grid-template-columns:auto 1fr auto;gap:0;align-items:center;">
+          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg, #A93F3F, #C25959);color:#fff;margin-right:14px;flex-shrink:0;box-shadow:0 4px 10px rgba(194,74,74,0.22);">
+            <div style="font-size:1.8rem;font-weight:800;line-height:1;font-family:'Moul','Khmer OS Muol',serif;">${toKhmerNum2(droppedTotal)}</div>
+            <div style="font-size:0.62rem;opacity:0.9;font-family:'Siemreap',sans-serif;">នាក់</div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;flex-direction:column;gap:6px;font-family:'Siemreap',sans-serif;">
             <div>
               <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
-                <span style="font-size:0.78rem;color:var(--text-secondary);">👦 ប្រុស</span>
-                <span style="font-size:0.78rem;font-weight:700;color:#2c5b8f;">${droppedMale} នាក់</span>
+                <span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-mars" style="color:#2c5b8f;margin-right:5px;"></i>ប្រុស</span>
+                <span style="font-size:0.78rem;font-weight:700;color:#2c5b8f;">${toKhmerNum2(droppedMale)} នាក់</span>
               </div>
               <div style="background:var(--bg-primary);border-radius:6px;height:7px;overflow:hidden;">
                 <div style="height:100%;width:${droppedTotal>0?Math.round(droppedMale/droppedTotal*100):0}%;background:linear-gradient(90deg,#2c5b8f,#4a90d9);border-radius:6px;"></div>
@@ -1319,8 +1427,8 @@ function renderDashboard() {
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
-                <span style="font-size:0.78rem;color:var(--text-secondary);">👧 ស្រី</span>
-                <span style="font-size:0.78rem;font-weight:700;color:#8f2c6e;">${droppedFemale} នាក់</span>
+                <span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-venus" style="color:#8f2c6e;margin-right:5px;"></i>ស្រី</span>
+                <span style="font-size:0.78rem;font-weight:700;color:#8f2c6e;">${toKhmerNum2(droppedFemale)} នាក់</span>
               </div>
               <div style="background:var(--bg-primary);border-radius:6px;height:7px;overflow:hidden;">
                 <div style="height:100%;width:${droppedTotal>0?Math.round(droppedFemale/droppedTotal*100):0}%;background:linear-gradient(90deg,#8f2c6e,#d96aac);border-radius:6px;"></div>
@@ -1328,56 +1436,56 @@ function renderDashboard() {
             </div>
             ${topReasons.length > 0 ? `
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:1px;">
-              ${topReasons.map(([r, c]) => `<span style="background:rgba(198,40,40,0.1);color:#c62828;border:1px solid rgba(198,40,40,0.25);border-radius:20px;font-size:0.72rem;padding:1px 8px;">${escapeHtml(r)}: ${c}</span>`).join('')}
+              ${topReasons.map(([r, c]) => `<span style="background:rgba(239,68,68,0.1);color:var(--danger);border:1px solid rgba(239,68,68,0.25);border-radius:20px;font-size:0.72rem;padding:1px 8px;">${escapeHtml(r)}: ${toKhmerNum2(c)}</span>`).join('')}
             </div>` : ''}
           </div>
           ${lastDrop ? `
-          <div style="border-left:1px solid var(--border);padding-left:14px;margin-left:14px;text-align:center;flex-shrink:0;">
+          <div style="border-left:1px solid var(--border);padding-left:14px;margin-left:14px;text-align:center;flex-shrink:0;font-family:'Siemreap',sans-serif;">
             <div style="font-size:0.68rem;color:var(--text-secondary);margin-bottom:2px;">ចុងក្រោយ</div>
             <div style="font-size:0.78rem;font-weight:600;color:var(--text-primary);max-width:85px;line-height:1.3;">${escapeHtml(lastDrop.nameKh)}</div>
-            <div style="font-size:0.68rem;color:#e53935;margin-top:3px;">${fmtDate(lastDrop.droppedDate)}</div>
+            <div style="font-size:0.68rem;color:var(--danger);margin-top:3px;">${fmtDate(lastDrop.droppedDate)}</div>
           </div>` : ''}
         </div>
       </div>
       ` : ''}
 
       <!-- QUICK GUIDE CARD -->
-      <div style="flex:${droppedTotal>0?'1':'1'};min-width:0;background:var(--bg-secondary);border-radius:12px;border:1.5px solid var(--border);box-shadow:var(--shadow);padding:0;overflow:hidden;">
-        <div style="background:linear-gradient(90deg, rgba(var(--accent-dark-rgb, 44, 91, 143), 0.8), rgba(var(--accent-rgb, 74, 144, 217), 0.8));padding:11px 16px;display:flex;align-items:center;gap:8px;">
-          <i class="fas fa-bolt" style="color:#ffca28; font-size:1.2rem;"></i>
-          <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Noto Serif Khmer',serif;">ការណែនាំរហ័ស</span>
+      <div class="shell-card" style="flex:1; min-width:300px; padding:0;">
+        <div style="background:linear-gradient(135deg, var(--accent-dark), var(--accent));padding:11px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);">
+          <i class="fas fa-th-large" style="color:#DBEAFE; font-size:1.05rem;"></i>
+          <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Moul','Khmer OS Muol',serif;">ការណែនាំរហ័ស</span>
         </div>
         <div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <button onclick="openStudentModal()" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#1565c0';this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
-            <div style="width: 38px; height: 38px; border-radius: 8px; background: #e3f2fd; color: #1565c0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-              <i class="fas fa-user-plus" style="font-size:1.1rem;"></i>
+          <button onclick="openStudentModal()" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='var(--accent)';this.style.boxShadow='0 2px 8px rgba(15,23,42,0.06)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+            <div style="width: 38px; height: 38px; border-radius: 9px; background: #EFF6FF; color: #2B5B84; border: 1px solid #BFDBFE; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i class="fas fa-user-plus" style="font-size:1rem;"></i>
             </div>
             <div>
               <div style="font-weight:700;font-size:0.82rem;color:var(--text-primary);">បន្ថែមសិស្ស</div>
               <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:1px;">ថ្មី</div>
             </div>
           </button>
-          <button onclick="navigate('attendance-daily')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#2e7d32';this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
-            <div style="width: 38px; height: 38px; border-radius: 8px; background: #e8f5e9; color: #2e7d32; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-              <i class="fas fa-calendar-check" style="font-size:1.1rem;"></i>
+          <button onclick="navigate('attendance-daily')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='var(--success)';this.style.boxShadow='0 2px 8px rgba(15,23,42,0.06)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+            <div style="width: 38px; height: 38px; border-radius: 9px; background: #ECFDF5; color: #2E7D63; border: 1px solid #A7F3D0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i class="fas fa-calendar-check" style="font-size:1rem;"></i>
             </div>
             <div>
               <div style="font-weight:700;font-size:0.82rem;color:var(--text-primary);">អវត្តមាន</div>
               <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:1px;">កត់ត្រាប្រចាំថ្ងៃ</div>
             </div>
           </button>
-          <button onclick="navigate('exam-monthly')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#7b1fa2';this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
-            <div style="width: 38px; height: 38px; border-radius: 8px; background: #f3e5f5; color: #7b1fa2; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-              <i class="fas fa-edit" style="font-size:1.1rem;"></i>
+          <button onclick="navigate('exam-monthly')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#B0577F';this.style.boxShadow='0 2px 8px rgba(15,23,42,0.06)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+            <div style="width: 38px; height: 38px; border-radius: 9px; background: #FDF2F8; color: #B0577F; border: 1px solid #FBCFE8; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i class="fas fa-pen-to-square" style="font-size:1rem;"></i>
             </div>
             <div>
               <div style="font-weight:700;font-size:0.82rem;color:var(--text-primary);">បញ្ចូលពិន្ទុ</div>
               <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:1px;">ប្រចាំខែ</div>
             </div>
           </button>
-          <button onclick="navigate('data-export')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#e65100';this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
-            <div style="width: 38px; height: 38px; border-radius: 8px; background: #fff3e0; color: #e65100; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-              <i class="fas fa-file-export" style="font-size:1.1rem;"></i>
+          <button onclick="navigate('data-export')" style="display:flex;align-items:center;gap:10px;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;text-align:left;font-family:'Siemreap',sans-serif;" onmouseover="this.style.borderColor='#475569';this.style.boxShadow='0 2px 8px rgba(15,23,42,0.06)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+            <div style="width: 38px; height: 38px; border-radius: 9px; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i class="fas fa-file-export" style="font-size:1rem;"></i>
             </div>
             <div>
               <div style="font-weight:700;font-size:0.82rem;color:var(--text-primary);">នាំចេញ</div>
@@ -1412,13 +1520,13 @@ function renderDashboard() {
       const ns_sat    = appData.students.length - ns_total;
       const ns_pct    = Math.round(ns_total / appData.students.length * 100);
       const preview = ns_total > 0
-        ? notSat.slice(0, 3).map(s => escapeHtml(s.nameKh)).join('، ') + (ns_total > 3 ? ` <span style="color:#e65100;">+${ns_total - 3} ទៀត</span>` : '')
-        : '<span style="color:var(--success,#2e7d32);font-weight:600;">✅ គ្រប់គ្នា!</span>';
-      const headerColor  = ns_total > 0 ? 'linear-gradient(90deg,#e65100,#f57c00)' : 'linear-gradient(90deg,#2e7d32,#43a047)';
-      const borderColor  = ns_total > 0 ? '#f57c00' : '#43a047';
-      const circleColor  = ns_total > 0 ? 'linear-gradient(135deg,#e65100,#f57c00)' : 'linear-gradient(135deg,#2e7d32,#43a047)';
-      const hoverShadow  = ns_total > 0 ? '0 4px 18px rgba(245,124,0,0.18)' : '0 4px 18px rgba(46,125,50,0.18)';
-      const circleLabel  = ns_total > 0 ? `${ns_total}<div style="font-size:0.65rem;opacity:0.9;">នាក់</div>` : `<span style="font-size:1.5rem;">✅</span>`;
+        ? notSat.slice(0, 3).map(s => escapeHtml(s.nameKh)).join('، ') + (ns_total > 3 ? ` <span style="color:var(--accent);">+${ns_total - 3} ទៀត</span>` : '')
+        : '<span style="color:var(--success);font-weight:600;"><i class="fas fa-check-circle official-icon"></i>គ្រប់គ្នា!</span>';
+      const headerColor  = ns_total > 0 ? 'linear-gradient(135deg,var(--accent-dark),var(--accent))' : 'linear-gradient(135deg,var(--success),#3F9679)';
+      const borderColor  = ns_total > 0 ? 'var(--border)' : '#A7F3D0';
+      const circleColor  = ns_total > 0 ? 'linear-gradient(135deg,var(--accent-dark),var(--accent))' : 'linear-gradient(135deg,var(--success),#3F9679)';
+      const hoverShadow  = ns_total > 0 ? '0 4px 16px rgba(43,91,132,0.14)' : '0 4px 16px rgba(46,125,99,0.14)';
+      const circleLabel  = ns_total > 0 ? `${ns_total}<div style="font-size:0.65rem;opacity:0.9;">នាក់</div>` : `<i class="fas fa-check" style="font-size:1.6rem;"></i>`;
 
       // --- SEM2 ---
       const notSat2 = appData.students.filter(st => {
@@ -1435,43 +1543,41 @@ function renderDashboard() {
       const ns2_sat    = appData.students.length - ns2_total;
       const ns2_pct    = Math.round(ns2_total / appData.students.length * 100);
       const preview2 = ns2_total > 0
-        ? notSat2.slice(0, 3).map(s => escapeHtml(s.nameKh)).join('، ') + (ns2_total > 3 ? ` <span style="color:#6a1b9a;">+${ns2_total - 3} ទៀត</span>` : '')
-        : '<span style="color:var(--success,#2e7d32);font-weight:600;">✅ គ្រប់គ្នា!</span>';
-      const headerColor2 = ns2_total > 0 ? 'linear-gradient(90deg,#6a1b9a,#8e24aa)' : 'linear-gradient(90deg,#2e7d32,#43a047)';
-      const borderColor2 = ns2_total > 0 ? '#8e24aa' : '#43a047';
-      const circleColor2 = ns2_total > 0 ? 'linear-gradient(135deg,#6a1b9a,#8e24aa)' : 'linear-gradient(135deg,#2e7d32,#43a047)';
-      const hoverShadow2 = ns2_total > 0 ? '0 4px 18px rgba(142,36,170,0.18)' : '0 4px 18px rgba(46,125,50,0.18)';
-      const circleLabel2 = ns2_total > 0 ? `${ns2_total}<div style="font-size:0.65rem;opacity:0.9;">នាក់</div>` : `<span style="font-size:1.5rem;">✅</span>`;
+        ? notSat2.slice(0, 3).map(s => escapeHtml(s.nameKh)).join('، ') + (ns2_total > 3 ? ` <span style="color:#4F5D8A;">+${ns2_total - 3} ទៀត</span>` : '')
+        : '<span style="color:var(--success);font-weight:600;"><i class="fas fa-check-circle official-icon"></i>គ្រប់គ្នា!</span>';
+      const headerColor2 = ns2_total > 0 ? 'linear-gradient(135deg,#4F5D8A,#6675A6)' : 'linear-gradient(135deg,#2E7D63,#3F9679)';
+      const borderColor2 = ns2_total > 0 ? '#CBD5E1' : '#A7F3D0';
+      const circleColor2 = ns2_total > 0 ? 'linear-gradient(135deg,#4F5D8A,#6675A6)' : 'linear-gradient(135deg,#2E7D63,#3F9679)';
+      const hoverShadow2 = ns2_total > 0 ? '0 4px 16px rgba(79,93,138,0.14)' : '0 4px 16px rgba(46,125,99,0.14)';
+      const circleLabel2 = ns2_total > 0 ? `${ns2_total}<div style="font-size:0.65rem;opacity:0.9;">នាក់</div>` : `<i class="fas fa-check" style="font-size:1.6rem;"></i>`;
 
       function semCard({ navigate_to, headerColor, borderColor, circleColor, hoverShadow, circleLabel, pct, total, sat, male, female, preview, accent, sem_total, label }) {
         return `
-        <div onclick="navigate('${navigate_to}')" style="
-          background:var(--bg-secondary);border-radius:12px;border:1.5px solid ${borderColor};
-          box-shadow:var(--shadow);padding:0;cursor:pointer;overflow:hidden;
-          transition:box-shadow 0.2s;flex:1;min-width:0;
-        " onmouseover="this.style.boxShadow='${hoverShadow}'" onmouseout="this.style.boxShadow='var(--shadow)'">
-          <div style="background:${headerColor};padding:11px 16px;display:flex;align-items:center;justify-content:space-between;">
+        <div onclick="navigate('${navigate_to}')" class="shell-card" style="
+          border:1px solid ${borderColor}; padding:0; cursor:pointer; flex:1; min-width:300px;
+        " onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='none'">
+          <div style="background:${headerColor};padding:11px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid ${borderColor};">
             <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-size:1.2rem;">${total > 0 ? '📋' : '🏆'}</span>
-              <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Noto Serif Khmer',serif;">
+              <i class="${total > 0 ? 'fas fa-clipboard-list' : 'fas fa-award'}" style="color:#fff;font-size:1.05rem;"></i>
+              <span style="color:#fff;font-weight:700;font-size:0.92rem;font-family:'Moul','Khmer OS Muol',serif;">
                 ${total > 0 ? `មិនបានប្រឡង${label}` : `ប្រឡង${label} — គ្រប់គ្នា!`}
               </span>
             </div>
-            <span style="color:rgba(255,255,255,0.85);font-size:0.75rem;white-space:nowrap;">បញ្ចូលពិន្ទុ →</span>
+            <span style="color:rgba(255,255,255,0.85);font-size:0.75rem;white-space:nowrap;font-family:'Siemreap',sans-serif;">បញ្ចូលពិន្ទុ →</span>
           </div>
-          <div style="padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:0;align-items:center;">
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:${circleColor};color:#fff;margin-right:14px;flex-shrink:0;position:relative;">
+          <div style="padding:16px;display:grid;grid-template-columns:auto 1fr;gap:0;align-items:center;">
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:${circleColor};color:#fff;margin-right:14px;flex-shrink:0;position:relative;box-shadow:0 4px 10px rgba(0,0,0,0.15);">
               <div style="font-size:${total>0?'1.8rem':'1.4rem'};font-weight:800;line-height:1;font-family:'Noto Serif Khmer',serif;text-align:center;">${circleLabel}</div>
               ${total > 0 ? `<div style="position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#fff;color:${accent};font-size:0.62rem;font-weight:700;border-radius:20px;padding:1px 6px;border:1.5px solid ${borderColor};white-space:nowrap;">${pct}%</div>` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <div style="font-size:0.8rem;color:var(--text-secondary);">
-                បានប្រឡង <strong style="color:var(--success,#2e7d32);">${sat}</strong> · មិនទាន់ <strong style="color:${total>0?accent:'var(--success,#2e7d32)'};">${total}</strong> / <strong>${sem_total}</strong> នាក់
+                បានប្រឡង <strong style="color:var(--success);">${sat}</strong> · មិនទាន់ <strong style="color:${total>0?accent:'var(--success)'};">${total}</strong> / <strong>${sem_total}</strong> នាក់
               </div>
               ${total > 0 ? `
               <div>
                 <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
-                  <span style="font-size:0.78rem;color:var(--text-secondary);">👦 ប្រុស</span>
+                  <span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-mars" style="color:#2c5b8f;margin-right:5px;"></i>ប្រុស</span>
                   <span style="font-size:0.78rem;font-weight:700;color:#2c5b8f;">${male} នាក់</span>
                 </div>
                 <div style="background:var(--bg-primary);border-radius:6px;height:7px;overflow:hidden;">
@@ -1480,7 +1586,7 @@ function renderDashboard() {
               </div>
               <div>
                 <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
-                  <span style="font-size:0.78rem;color:var(--text-secondary);">👧 ស្រី</span>
+                  <span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-venus" style="color:#8f2c6e;margin-right:5px;"></i>ស្រី</span>
                   <span style="font-size:0.78rem;font-weight:700;color:#8f2c6e;">${female} នាក់</span>
                 </div>
                 <div style="background:var(--bg-primary);border-radius:6px;height:7px;overflow:hidden;">
@@ -1488,7 +1594,7 @@ function renderDashboard() {
                 </div>
               </div>` : ''}
               <div style="font-size:0.76rem;color:var(--text-secondary);line-height:1.6;border-top:1px dashed var(--border);padding-top:5px;margin-top:2px;">
-                ${total > 0 ? `<span style="font-weight:600;color:${accent};">📌 </span>${preview}` : preview}
+                ${total > 0 ? `<i class="fas fa-bookmark" style="color:${accent};margin-right:5px;"></i>${preview}` : preview}
               </div>
             </div>
           </div>
@@ -1498,37 +1604,37 @@ function renderDashboard() {
       return `
       <!-- ===== SEM1 + SEM2 SMART CARDS ===== -->
       <div style="display:flex;gap:16px;margin-bottom:24px;align-items:stretch;">
-        ${semCard({ navigate_to:'exam-semester1', headerColor, borderColor, circleColor, hoverShadow, circleLabel, pct:ns_pct, total:ns_total, sat:ns_sat, male:ns_male, female:ns_female, preview, accent:'#e65100', sem_total:appData.students.length, label:'ឆមាសទី ១' })}
-        ${semCard({ navigate_to:'exam-semester2', headerColor:headerColor2, borderColor:borderColor2, circleColor:circleColor2, hoverShadow:hoverShadow2, circleLabel:circleLabel2, pct:ns2_pct, total:ns2_total, sat:ns2_sat, male:ns2_male, female:ns2_female, preview:preview2, accent:'#6a1b9a', sem_total:appData.students.length, label:'ឆមាសទី ២' })}
+        ${semCard({ navigate_to:'exam-semester1', headerColor, borderColor, circleColor, hoverShadow, circleLabel, pct:ns_pct, total:ns_total, sat:ns_sat, male:ns_male, female:ns_female, preview, accent:'var(--accent)', sem_total:appData.students.length, label:'ឆមាសទី ១' })}
+        ${semCard({ navigate_to:'exam-semester2', headerColor:headerColor2, borderColor:borderColor2, circleColor:circleColor2, hoverShadow:hoverShadow2, circleLabel:circleLabel2, pct:ns2_pct, total:ns2_total, sat:ns2_sat, male:ns2_male, female:ns2_female, preview:preview2, accent:'#4F5D8A', sem_total:appData.students.length, label:'ឆមាសទី ២' })}
       </div>`;
     })()}
 
 
     ${total > 0 ? `
     <div class="top-absent-grid">
-      <div class="card top-absent-card">
-        <h3 class="section-title" style="color:#2c5b8f;">👦 ប្រុស — អវត្តមានលើសពី ៣ ដង (៣ នាក់ដំបូង)</h3>
+      <div class="shell-card top-absent-card" style="border-top: 4px solid #2c5b8f;">
+        <h3 class="section-title" style="color:#2c5b8f; margin:0 0 14px; font-family:'Moul', 'Khmer OS Muol', serif; font-size: 0.95rem;"><i class="fas fa-mars official-icon"></i>ប្រុស — អវត្តមានលើសពី ៣ ដង</h3>
         <div class="top-absent-list">
           ${renderTopAbsentWidget('ប្រុស', 'ប្រុស', 'var(--danger)')}
         </div>
-        <div style="margin-top:12px;">
-          <button class="btn btn-secondary btn-sm" onclick="navigate('attendance-daily')">📋 មើលអវត្តមាន</button>
+        <div style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 12px;">
+          <button class="btn btn-secondary btn-sm" onclick="navigate('attendance-daily')" style="font-family:'Siemreap', sans-serif;"><i class="fas fa-clipboard-list official-icon"></i>មើលអវត្តមាន</button>
         </div>
       </div>
-      <div class="card top-absent-card">
-        <h3 class="section-title" style="color:#8f2c6e;">👧 ស្រី — អវត្តមានលើសពី ៣ ដង (៣ នាក់ដំបូង)</h3>
+      <div class="shell-card top-absent-card" style="border-top: 4px solid #8f2c6e;">
+        <h3 class="section-title" style="color:#8f2c6e; margin:0 0 14px; font-family:'Moul', 'Khmer OS Muol', serif; font-size: 0.95rem;"><i class="fas fa-venus official-icon"></i>ស្រី — អវត្តមានលើសពី ៣ ដង</h3>
         <div class="top-absent-list">
           ${renderTopAbsentWidget('ស្រី', 'ស្រី', 'var(--danger)')}
         </div>
-        <div style="margin-top:12px;">
-          <button class="btn btn-secondary btn-sm" onclick="navigate('attendance-daily')">📋 មើលអវត្តមាន</button>
+        <div style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 12px;">
+          <button class="btn btn-secondary btn-sm" onclick="navigate('attendance-daily')" style="font-family:'Siemreap', sans-serif;"><i class="fas fa-clipboard-list official-icon"></i>មើលអវត្តមាន</button>
         </div>
       </div>
     </div>
     ` : `
-      <div class="card" style="border-left: 4px solid var(--warning);">
-        <h3 class="section-title">⚠️ ចាប់ផ្តើម</h3>
-        <p>មិនទាន់មានទិន្នន័យសិស្សនៅឡើយទេ។ សូមចាប់ផ្តើមដោយបន្ថែមសិស្សថ្មី ឬនាំចូលទិន្នន័យពីឯកសារ JSON ដែលបានបម្រុងទុក។</p>
+      <div class="shell-card" style="border-left: 4px solid var(--warning);">
+        <h3 class="section-title" style="font-family:'Moul', 'Khmer OS Muol', serif;"><i class="fas fa-circle-info official-icon" style="color:var(--accent-dark);"></i>ចាប់ផ្តើម</h3>
+        <p style="font-family:'Siemreap', sans-serif; margin-top: 8px;">មិនទាន់មានទិន្នន័យសិស្សនៅឡើយទេ។ សូមចាប់ផ្តើមដោយបន្ថែមសិស្សថ្មី ឬនាំចូលទិន្នន័យពីឯកសារ JSON ដែលបានបម្រុងទុក។</p>
       </div>
     `}
   `;
@@ -1665,7 +1771,7 @@ function renderStudentsTableContent(list, startIndex = 0) {
   const isHidden = (col) => hiddenStudentCols.includes(col) ? 'display:none;' : '';
 
   if (list.length === 0) {
-    return `<tbody><tr><td colspan="10"><div class="empty-state"><div class="icon">👥</div><div>មិនទាន់មានសិស្ស</div></div></td></tr></tbody>`;
+    return `<tbody><tr><td colspan="10"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div><div>មិនទាន់មានសិស្ស</div></div></td></tr></tbody>`;
   }
   return `
     <thead>
@@ -1743,9 +1849,9 @@ function filterStudents(resetPage = false) {
     const femaleCount = filtered.filter(s => s.gender === 'ស្រី').length;
     countEl.innerHTML = `
       <span class="results-count" id="results-count">
-        ${hasFilter ? '🔍 រកឃើញ' : 'បង្ហាញសរុប'} <strong>${filtered.length}</strong> / ${appData.students.length} សិស្ស
+        ${hasFilter ? '<i class="fas fa-magnifying-glass official-icon"></i>រកឃើញ' : 'បង្ហាញសរុប'} <strong>${filtered.length}</strong> / ${appData.students.length} សិស្ស
         <span class="results-breakdown">(ប្រុស ${maleCount} · ស្រី ${femaleCount})</span>
-        ${(appData.droppedStudents||[]).length > 0 ? `<span style="margin-left:10px;color:var(--danger,#c62828);font-size:0.82rem;cursor:pointer;" onclick="navigate('students-dropped')">🚫 បោះបង់ ${(appData.droppedStudents||[]).length} នាក់</span>` : ''}
+        ${(appData.droppedStudents||[]).length > 0 ? `<span style="margin-left:10px;color:var(--danger,#c62828);font-size:0.82rem;cursor:pointer;" onclick="navigate('students-dropped')"><i class="fas fa-user-slash official-icon"></i>បោះបង់ ${(appData.droppedStudents||[]).length} នាក់</span>` : ''}
       </span>
     `;
   }
@@ -1838,14 +1944,14 @@ function studentFormInnerHtml(student) {
                 ${s.photo ? `
                   <img src="${s.photo}" class="photo-preview-img" id="preview-img">
                   <div class="photo-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()">✏️ កែរូបភាព</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">📷 ប្តូររូបថត</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()">📸 ថតរូប</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()">🗑️ លុបរូប</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()"><i class="fas fa-pen official-icon"></i>កែរូបភាព</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()"><i class="fas fa-image official-icon"></i>ប្តូររូបថត</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()"><i class="fas fa-camera official-icon"></i>ថតរូប</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()"><i class="fas fa-trash-alt official-icon"></i>លុបរូប</button>
                   </div>
                 ` : `
                   <div class="photo-placeholder-big">
-                    <div class="photo-icon">📷</div>
+                    <div class="photo-icon"><i class="fas fa-camera"></i></div>
                     <div class="photo-hint">មិនទាន់មានរូបថត</div>
                   </div>
                   <div class="photo-actions">
@@ -1948,10 +2054,10 @@ function previewPhoto(e) {
     document.getElementById('photo-uploader-content').innerHTML = `
       <img src="${ev.target.result}" class="photo-preview-img" id="preview-img">
       <div class="photo-actions">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()">✏️ កែរូបភាព</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">📷 ប្តូររូបថត</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()">📸 ថតរូប</button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()">🗑️ លុបរូប</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()"><i class="fas fa-pen official-icon"></i>កែរូបភាព</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()"><i class="fas fa-image official-icon"></i>ប្តូររូបថត</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()"><i class="fas fa-camera official-icon"></i>ថតរូប</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()"><i class="fas fa-trash-alt official-icon"></i>លុបរូប</button>
       </div>
     `;
     showToast('✅ បានផ្ទុករូបថត');
@@ -1965,7 +2071,7 @@ function removePhoto() {
     document.getElementById('photo-input').value = '';
     document.getElementById('photo-uploader-content').innerHTML = `
       <div class="photo-placeholder-big">
-        <div class="photo-icon">📷</div>
+        <div class="photo-icon"><i class="fas fa-camera"></i></div>
         <div class="photo-hint">មិនទាន់មានរូបថត</div>
       </div>
       <div class="photo-actions">
@@ -2010,11 +2116,11 @@ function openEditExistingPhoto() {
   overlay.id = 'edit-photo-modal-overlay';
   overlay.innerHTML = `
     <div class="camera-modal">
-      <h3>✏️ កែរូបភាព</h3>
+      <h3><i class="fas fa-pen official-icon"></i>កែរូបភាព</h3>
       <div class="camera-stage" id="edit-stage"></div>
       <div id="edit-photo-actions" class="camera-actions">
-        <button type="button" class="btn btn-success" onclick="applyEditExistingPhoto()">✅ រក្សាទុក</button>
-        <button type="button" class="btn btn-danger" onclick="closeEditExistingPhoto()">✕ បោះបង់</button>
+        <button type="button" class="btn btn-success" onclick="applyEditExistingPhoto()"><i class="fas fa-check official-icon"></i>រក្សាទុក</button>
+        <button type="button" class="btn btn-danger" onclick="closeEditExistingPhoto()"><i class="fas fa-xmark official-icon"></i>បោះបង់</button>
       </div>
     </div>
   `;
@@ -2093,10 +2199,10 @@ function applyEditExistingPhoto() {
   document.getElementById('photo-uploader-content').innerHTML = `
     <img src="${dataUrl}" class="photo-preview-img" id="preview-img">
     <div class="photo-actions">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()">✏️ កែរូបភាព</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">📷 ប្តូររូបថត</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()">📸 ថតរូប</button>
-      <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()">🗑️ លុបរូប</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()"><i class="fas fa-pen official-icon"></i>កែរូបភាព</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()"><i class="fas fa-image official-icon"></i>ប្តូររូបថត</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()"><i class="fas fa-camera official-icon"></i>ថតរូប</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()"><i class="fas fa-trash-alt official-icon"></i>លុបរូប</button>
     </div>
   `;
   closeEditExistingPhoto();
@@ -2122,7 +2228,7 @@ async function openCamera() {
   overlay.id = 'camera-modal-overlay';
   overlay.innerHTML = `
     <div class="camera-modal">
-      <h3>📸 ថតរូបសិស្ស</h3>
+      <h3><i class="fas fa-camera official-icon"></i>ថតរូបសិស្ស</h3>
       <div id="camera-error-box"></div>
       <div class="camera-select" id="camera-select-wrap" style="display:none;">
         <select id="camera-device-select" onchange="switchCamera()"></select>
@@ -2133,8 +2239,8 @@ async function openCamera() {
         <img id="camera-captured" style="display:none;" alt="">
       </div>
       <div class="camera-actions" id="camera-actions">
-        <button type="button" class="btn btn-primary" id="btn-capture" onclick="capturePhoto()">📸 ថត</button>
-        <button type="button" class="btn btn-secondary" onclick="closeCamera()">✕ បោះបង់</button>
+        <button type="button" class="btn btn-primary" id="btn-capture" onclick="capturePhoto()"><i class="fas fa-camera official-icon"></i>ថត</button>
+        <button type="button" class="btn btn-secondary" onclick="closeCamera()"><i class="fas fa-xmark official-icon"></i>បោះបង់</button>
       </div>
     </div>
   `;
@@ -2260,7 +2366,7 @@ function showPhotoEditor() {
         <button type="button" class="btn btn-secondary btn-sm" id="crop-btn-1x1" onclick="setCropMode(1)">1:1</button>
       </div>
       <div class="photo-edit-row">
-        <label>�🔍 ពង្រីក</label>
+        <label><i class="fas fa-magnifying-glass-plus official-icon"></i>ពង្រីក</label>
         <input type="range" id="edit-zoom" min="100" max="300" value="100" oninput="onZoomChange(this.value)">
         <span id="edit-zoom-val" style="width:38px;text-align:right;font-size:0.85rem;">1.0×</span>
       </div>
@@ -2277,9 +2383,9 @@ function showPhotoEditor() {
 
   // ប្ដូរ​ប៊ូតុង
   actions.innerHTML = `
-    <button type="button" class="btn btn-success" onclick="useCameraPhoto()">✅ ប្រើ​រូប​នេះ</button>
-    <button type="button" class="btn btn-secondary" onclick="retakePhoto()">🔄 ថត​ឡើង​វិញ</button>
-    <button type="button" class="btn btn-danger" onclick="closeCamera()">✕ បោះបង់</button>
+    <button type="button" class="btn btn-success" onclick="useCameraPhoto()"><i class="fas fa-check official-icon"></i>ប្រើ​រូប​នេះ</button>
+    <button type="button" class="btn btn-secondary" onclick="retakePhoto()"><i class="fas fa-rotate-right official-icon"></i>ថត​ឡើង​វិញ</button>
+    <button type="button" class="btn btn-danger" onclick="closeCamera()"><i class="fas fa-xmark official-icon"></i>បោះបង់</button>
   `;
 
   redrawEditor();
@@ -2447,8 +2553,8 @@ function retakePhoto() {
   if (img) { img.style.display = 'none'; img.src = ''; }
   if (video) video.style.display = 'block';
   document.getElementById('camera-actions').innerHTML = `
-    <button type="button" class="btn btn-primary" id="btn-capture" onclick="capturePhoto()">📸 ថត</button>
-    <button type="button" class="btn btn-secondary" onclick="closeCamera()">✕ បោះបង់</button>
+    <button type="button" class="btn btn-primary" id="btn-capture" onclick="capturePhoto()"><i class="fas fa-camera official-icon"></i>ថត</button>
+    <button type="button" class="btn btn-secondary" onclick="closeCamera()"><i class="fas fa-xmark official-icon"></i>បោះបង់</button>
   `;
 }
 
@@ -2471,10 +2577,10 @@ function useCameraPhoto() {
   document.getElementById('photo-uploader-content').innerHTML = `
     <img src="${dataUrl}" class="photo-preview-img" id="preview-img">
     <div class="photo-actions">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()">✏️ កែរូបភាព</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">📷 ប្តូររូបថត</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()">📸 ថតរូប</button>
-      <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()">🗑️ លុបរូប</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openEditExistingPhoto()"><i class="fas fa-pen official-icon"></i>កែរូបភាព</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()"><i class="fas fa-image official-icon"></i>ប្តូររូបថត</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openCamera()"><i class="fas fa-camera official-icon"></i>ថតរូប</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="removePhoto()"><i class="fas fa-trash-alt official-icon"></i>លុបរូប</button>
     </div>
   `;
   closeCamera();
@@ -2746,8 +2852,8 @@ function openDropStudentModal(id) {
   const today = new Date().toISOString().slice(0, 10);
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">🚫 បោះបង់ការសិក្សា</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <h2 class="modal-title"><i class="fas fa-user-slash official-icon"></i>បោះបង់ការសិក្សា</h2>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div style="padding:4px 0 16px;">
       <div style="background:var(--warning-bg,#fff8e1);border:1px solid var(--warning,#f0a500);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
@@ -2755,11 +2861,11 @@ function openDropStudentModal(id) {
         <div style="font-size:0.85rem;color:var(--text-secondary);margin-top:4px;">ពិន្ទុ និងអវត្តមានដែលបានបញ្ចូលរួចហើយ <strong>នឹងត្រូវបានរក្សាទុក</strong> ប៉ុន្តែ <strong>លាក់ចេញពីការគណនា</strong></div>
       </div>
       <div class="form-group" style="margin-bottom:12px;">
-        <label>📅 ថ្ងៃបោះបង់ *</label>
+        <label><i class="fas fa-calendar-alt official-icon"></i>ថ្ងៃបោះបង់ *</label>
         <input type="date" id="drop-date" value="${today}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit;">
       </div>
       <div class="form-group" style="margin-bottom:12px;">
-        <label>📋 មូលហេតុ</label>
+        <label><i class="fas fa-clipboard-list official-icon"></i>មូលហេតុ</label>
         <select id="drop-reason" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit;">
           <option value="ស្ម័គ្រចិត្ត">ស្ម័គ្រចិត្ត (លំហែ/ច្រានចេញ)</option>
           <option value="ផ្លាស់ទីសាលា">ផ្លាស់ទីសាលា</option>
@@ -2770,12 +2876,12 @@ function openDropStudentModal(id) {
         </select>
       </div>
       <div class="form-group" style="margin-bottom:20px;">
-        <label>📝 កំណត់ចំណាំ</label>
+        <label><i class="fas fa-note-sticky official-icon"></i>កំណត់ចំណាំ</label>
         <textarea id="drop-note" rows="3" placeholder="(ស្រេចចិត្ត) ព័ត៌មានបន្ថែម..." style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit;resize:vertical;"></textarea>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
         <button class="btn btn-secondary" onclick="closeModal()">បោះបង់</button>
-        <button class="btn btn-danger" onclick="confirmDropStudent('${id}')">🚫 បញ្ជាក់បោះបង់</button>
+        <button class="btn btn-danger" onclick="confirmDropStudent('${id}')"><i class="fas fa-user-slash official-icon"></i>បញ្ជាក់បោះបង់</button>
       </div>
     </div>
   `);
@@ -2860,7 +2966,7 @@ function renderDroppedStudents() {
 
   document.getElementById('main-content').innerHTML = `
     <div class="page-header">
-      <h2 class="page-title">🚫 សិស្សបោះបង់ការសិក្សា</h2>
+      <h2 class="page-title"><i class="fas fa-user-slash official-icon" style="color:var(--danger);"></i>សិស្សបោះបង់ការសិក្សា</h2>
       <div class="page-actions">
         <button class="btn btn-secondary" onclick="navigate('students-list')" style="display:inline-flex;align-items:center;gap:6px;">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
@@ -2872,9 +2978,9 @@ function renderDroppedStudents() {
     ${sorted.length === 0 ? `
       <div class="card">
         <div class="empty-state">
-          <div class="icon">✅</div>
+          <div class="icon"><i class="fas fa-circle-check" style="color:var(--success);"></i></div>
           <div>មិនមានសិស្សបោះបង់ការសិក្សា</div>
-          <div style="font-size:0.85rem;color:var(--text-secondary);margin-top:8px;">ប្រើប៊ូតុង 🚫 បោះបង់ ក្នុងបញ្ជីសិស្ស ដើម្បីផ្លាស់ទីសិស្ស​ទៅទីនេះ</div>
+          <div style="font-size:0.85rem;color:var(--text-secondary);margin-top:8px;">ប្រើប៊ូតុង <i class="fas fa-user-slash official-icon"></i>បោះបង់ ក្នុងបញ្ជីសិស្ស ដើម្បីផ្លាស់ទីសិស្ស​ទៅទីនេះ</div>
         </div>
       </div>
     ` : `
@@ -2905,7 +3011,7 @@ function renderDroppedTableContent(list, fmtDate, startIndex = 0) {
     const khMonths = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
     fmtDate = (d) => { if (!d) return '-'; const dt = new Date(d); return isNaN(dt) ? d : `${dt.getDate()} ${khMonths[dt.getMonth()]} ${dt.getFullYear()}`; };
   }
-  if (list.length === 0) return `<tbody><tr><td colspan="7"><div class="empty-state"><div class="icon">🔍</div><div>រកមិនឃើញ</div></div></td></tr></tbody>`;
+  if (list.length === 0) return `<tbody><tr><td colspan="7"><div class="empty-state"><div class="icon"><i class="fas fa-magnifying-glass"></i></div><div>រកមិនឃើញ</div></div></td></tr></tbody>`;
   return `
     <thead>
       <tr>
@@ -2925,7 +3031,7 @@ function renderDroppedTableContent(list, fmtDate, startIndex = 0) {
           <td><strong>${escapeHtml(s.studentId)}</strong></td>
           <td>
             <div>${escapeHtml(s.nameKh)}</div>
-            ${s.droppedNote ? `<div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">📝 ${escapeHtml(s.droppedNote)}</div>` : ''}
+            ${s.droppedNote ? `<div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;"><i class="fas fa-note-sticky official-icon"></i>${escapeHtml(s.droppedNote)}</div>` : ''}
           </td>
           <td><span class="badge badge-${s.gender === 'ប្រុស' ? 'male' : 'female'}">${escapeHtml(s.gender)}</span></td>
           <td style="white-space:nowrap;color:var(--danger,#c62828);font-weight:600;">${fmtDate(s.droppedDate)}</td>
@@ -3004,13 +3110,13 @@ function viewDroppedStudent(id) {
   function fmtDate(d) { if (!d) return '-'; const dt = new Date(d); return isNaN(dt) ? d : `${dt.getDate()} ${khMonths[dt.getMonth()]} ${dt.getFullYear()}`; }
   openModal(`
     <div class="modal-header">
-      <h2 class="modal-title">🚫 ព័ត៌មានសិស្សបោះបង់</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <h2 class="modal-title"><i class="fas fa-user-slash official-icon"></i>ព័ត៌មានសិស្សបោះបង់</h2>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div style="display:grid;gap:10px;padding-bottom:8px;">
       <div style="background:var(--danger-bg,#ffebee);border-radius:10px;padding:12px 16px;border:1px solid var(--danger,#c62828);">
-        <div style="font-size:0.8rem;color:var(--danger,#c62828);font-weight:600;margin-bottom:4px;">📅 បោះបង់នៅ: ${fmtDate(s.droppedDate)} · ${escapeHtml(s.droppedReason || '')}</div>
-        ${s.droppedNote ? `<div style="font-size:0.85rem;color:var(--text-secondary);">📝 ${escapeHtml(s.droppedNote)}</div>` : ''}
+        <div style="font-size:0.8rem;color:var(--danger,#c62828);font-weight:600;margin-bottom:4px;"><i class="fas fa-calendar-alt official-icon"></i>បោះបង់នៅ: ${fmtDate(s.droppedDate)} · ${escapeHtml(s.droppedReason || '')}</div>
+        ${s.droppedNote ? `<div style="font-size:0.85rem;color:var(--text-secondary);"><i class="fas fa-note-sticky official-icon"></i>${escapeHtml(s.droppedNote)}</div>` : ''}
       </div>
       <table style="width:100%;font-size:0.9rem;border-collapse:collapse;">
         <tr><td style="padding:5px 8px;color:var(--text-secondary);width:40%;">អត្តលេខ</td><td style="padding:5px 8px;font-weight:600;">${escapeHtml(s.studentId)}</td></tr>
@@ -3024,7 +3130,7 @@ function viewDroppedStudent(id) {
       </table>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
         <button class="btn btn-secondary" onclick="closeModal()">បិទ</button>
-        <button class="btn btn-primary" onclick="closeModal();restoreDroppedStudent('${s.id}')">🔄 ត្រឡប់ Active</button>
+        <button class="btn btn-primary" onclick="closeModal();restoreDroppedStudent('${s.id}')"><i class="fas fa-rotate-left official-icon"></i>ត្រឡប់ Active</button>
       </div>
     </div>
   `);
@@ -3036,7 +3142,7 @@ function viewStudent(id) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">ព័ត៌មានសិស្ស</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start;">
       <div>
@@ -3059,7 +3165,7 @@ function viewStudent(id) {
     <p><strong>គោត្តនាម-នាម:</strong> ${escapeHtml(s.parents.motherName || '-')} | <strong>មុខរបរ:</strong> ${escapeHtml(s.parents.motherJob || '-')} | <strong>ទូរសព្ទ:</strong> ${escapeHtml(s.parents.motherPhone || '-')}</p>
     <p><strong>ទីលំនៅឪពុកម្តាយ:</strong> ${escapeHtml(s.parents.address || '-')}</p>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeModal(); editStudent('${s.id}')">✏️ កែប្រែ</button>
+      <button class="btn btn-primary" onclick="closeModal(); editStudent('${s.id}')"><i class="fas fa-pen-to-square official-icon"></i>កែប្រែ</button>
       <button class="btn btn-secondary" onclick="closeModal()">បិទ</button>
     </div>
   `);
@@ -3114,25 +3220,25 @@ let currentAttSession = 'morning';
 function renderAttendanceDaily() {
   const today = todayStr();
   document.getElementById('main-content').innerHTML = `
-    <div class="page-header">
-      <h2 class="page-title">អវត្តមានប្រចាំថ្ងៃ</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size: 1.6rem; margin: 0;">អវត្តមានប្រចាំថ្ងៃ</h2>
       <div class="page-actions">
-        <input type="date" id="att-date" value="${today}" onchange="renderAttendanceList()">
+        <input type="date" id="att-date" value="${today}" onchange="renderAttendanceList()" style="padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--bg-secondary); color: var(--text-primary); font-family: inherit; font-size: 0.9rem;">
       </div>
     </div>
 
     <!-- Tab វគ្គ -->
     <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
       ${ATT_SESSIONS.map(s => `
-        <button id="tab-${s.key}" class="btn ${currentAttSession === s.key ? 'btn-primary' : 'btn-secondary'}"
-          onclick="switchAttSession('${s.key}')">${s.label}</button>
+        <button id="tab-${s.key}" class="btn-shell" style="padding: 8px 16px; font-size: 0.85rem; border-radius: 8px; background: ${currentAttSession === s.key ? 'var(--accent)' : 'var(--bg-secondary)'}; color: ${currentAttSession === s.key ? '#fff' : 'var(--text-primary)'}; border: 1.5px solid ${currentAttSession === s.key ? 'var(--accent)' : 'var(--border)'}; font-family: 'Siemreap', sans-serif;"
+          onclick="switchAttSession('${s.key}')"><i class="${s.icon} official-icon"></i>${s.label}</button>
       `).join('')}
       <div style="flex:1;"></div>
       <button class="btn btn-secondary btn-sm" onclick="clearAllAbsent()"
-        title="លុបស្ថានភាពទាំងអស់នៃវគ្គនេះ">🔄 សម្អាតវគ្គ</button>
+        title="លុបស្ថានភាពទាំងអស់នៃវគ្គនេះ" style="font-family: 'Siemreap', sans-serif;"><i class="fas fa-broom official-icon"></i>សម្អាតវគ្គ</button>
     </div>
 
-    <div id="att-session-label" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:12px;"></div>
+    <div id="att-session-label" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:12px; font-family: 'Siemreap', sans-serif; font-weight: 600;"></div>
     <div id="attendance-list"></div>
   `;
   renderAttendanceList();
@@ -3144,7 +3250,15 @@ function switchAttSession(key) {
   ATT_SESSIONS.forEach(s => {
     const btn = document.getElementById('tab-' + s.key);
     if (btn) {
-      btn.className = 'btn ' + (s.key === key ? 'btn-primary' : 'btn-secondary');
+      if (s.key === key) {
+        btn.style.background = 'var(--accent)';
+        btn.style.color = '#fff';
+        btn.style.borderColor = 'var(--accent)';
+      } else {
+        btn.style.background = 'var(--bg-secondary)';
+        btn.style.color = 'var(--text-primary)';
+        btn.style.borderColor = 'var(--border)';
+      }
     }
   });
   renderAttendanceList();
@@ -3157,12 +3271,14 @@ function renderAttendanceList() {
 
   const labelEl = document.getElementById('att-session-label');
   if (labelEl) {
-    const sessLabel = ATT_SESSIONS.find(s => s.key === currentAttSession)?.label || '';
-    labelEl.textContent = `📅 ${date}  •  ${sessLabel}`;
+    const sessObj = ATT_SESSIONS.find(s => s.key === currentAttSession);
+    const sessLabel = sessObj?.label || '';
+    const sessIcon = sessObj?.icon || 'fas fa-clock';
+    labelEl.innerHTML = `<i class="fas fa-calendar-day official-icon"></i>${toKhmerNum(date)}  •  <i class="${sessIcon} official-icon"></i>${sessLabel}`;
   }
 
   if (appData.students.length === 0) {
-    document.getElementById('attendance-list').innerHTML = '<div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>';
+    document.getElementById('attendance-list').innerHTML = '<div class="shell-card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>';
     return;
   }
 
@@ -3186,39 +3302,39 @@ function renderAttendanceList() {
 
   document.getElementById('attendance-list').innerHTML = `
     <!-- ស្ថិតិសង្ខេប -->
-    <div class="att-summary-bar">
+    <div class="att-summary-bar" style="font-family:'Siemreap', sans-serif;">
       <div class="att-summary-item att-summary-absent">
-        <div class="att-summary-icon">✗</div>
+        <div class="att-summary-icon"><i class="fas fa-user-xmark"></i></div>
         <div class="att-summary-body">
           <div class="att-summary-label">អវត្តមាន</div>
-          <div class="att-summary-value">${totalAbsent} <span class="att-summary-female">(ស្រី ${femaleAbsent})</span></div>
+          <div class="att-summary-value" style="font-family:'Moul','Khmer OS Muol',serif; font-size:1.4rem;">${toKhmerNum2(totalAbsent)} <span class="att-summary-female" style="font-family:'Siemreap',sans-serif; font-size:0.8rem; font-weight:normal;">(ស្រី ${toKhmerNum2(femaleAbsent)})</span></div>
         </div>
       </div>
       <div class="att-summary-item att-summary-permission">
         <div class="att-summary-icon">P</div>
         <div class="att-summary-body">
           <div class="att-summary-label">ច្បាប់</div>
-          <div class="att-summary-value">${totalPermission} <span class="att-summary-female">(ស្រី ${femalePermission})</span></div>
+          <div class="att-summary-value" style="font-family:'Moul','Khmer OS Muol',serif; font-size:1.4rem;">${toKhmerNum2(totalPermission)} <span class="att-summary-female" style="font-family:'Siemreap',sans-serif; font-size:0.8rem; font-weight:normal;">(ស្រី ${toKhmerNum2(femalePermission)})</span></div>
         </div>
       </div>
       <div class="att-summary-item" style="border-left-color: var(--success);">
-        <div class="att-summary-icon" style="background:rgba(74,124,58,0.12); color:var(--success); font-size:1rem;">✓</div>
+        <div class="att-summary-icon" style="background:rgba(46,125,99,0.12); color:var(--success); font-size:1rem;"><i class="fas fa-user-check"></i></div>
         <div class="att-summary-body">
           <div class="att-summary-label">មកដល់</div>
-          <div class="att-summary-value" style="color:var(--success);">${presentCount}</div>
+          <div class="att-summary-value" style="color:var(--success); font-family:'Moul','Khmer OS Muol',serif; font-size:1.4rem;">${toKhmerNum2(presentCount)}</div>
         </div>
       </div>
     </div>
 
     <!-- ផ្នែកអ្នកអវត្តមាន -->
-    <div class="card" style="margin-bottom:16px; border-left: 4px solid var(--danger);">
-      <h3 class="section-title" style="color:var(--danger); margin-bottom:12px;">
-        ✗ អ្នកអវត្តមាន (${totalAbsent} នាក់)
-        <button class="btn btn-secondary btn-sm" style="margin-left:12px; font-size:0.78rem;"
-          onclick="addAbsentStudent('${currentAttSession}','${date}')">➕ បន្ថែម</button>
+    <div class="shell-card" style="margin-bottom:16px; border-left: 4px solid var(--danger); padding: 20px;">
+      <h3 class="section-title" style="color:var(--danger); margin: 0 0 16px; font-family:'Moul', 'Khmer OS Muol', serif; font-size: 1rem; display: flex; align-items: center; justify-content: space-between;">
+        <span><i class="fas fa-user-xmark official-icon"></i>អ្នកអវត្តមាន (${toKhmerNum2(totalAbsent)} នាក់)</span>
+        <button class="btn btn-secondary btn-sm" style="font-size:0.78rem; font-family:'Siemreap', sans-serif;"
+          onclick="addAbsentStudent('${currentAttSession}','${date}')"><i class="fas fa-plus official-icon"></i>បន្ថែម</button>
       </h3>
       ${absentStudents.length === 0
-        ? `<div style="color:var(--text-secondary); font-size:0.9rem; padding:12px 0;">គ្មានអ្នកអវត្តមាន ✓</div>`
+        ? `<div style="color:var(--text-secondary); font-size:0.9rem; padding:12px 0; font-family:'Siemreap', sans-serif;"><i class="fas fa-check-circle official-icon" style="color:var(--success);"></i>គ្មានអ្នកអវត្តមាន</div>`
         : `<div class="attendance-grid">
             ${absentStudents.map(s => renderAttCard(s, 'absent', sessData)).join('')}
            </div>`
@@ -3226,14 +3342,14 @@ function renderAttendanceList() {
     </div>
 
     <!-- ផ្នែកអ្នកសុំច្បាប់ -->
-    <div class="card" style="border-left: 4px solid var(--warning);">
-      <h3 class="section-title" style="color:var(--warning); margin-bottom:12px;">
-        P អ្នកសុំច្បាប់ (${totalPermission} នាក់)
-        <button class="btn btn-secondary btn-sm" style="margin-left:12px; font-size:0.78rem;"
-          onclick="addPermissionStudent('${currentAttSession}','${date}')">➕ បន្ថែម</button>
+    <div class="shell-card" style="border-left: 4px solid var(--warning); padding: 20px;">
+      <h3 class="section-title" style="color:var(--warning); margin: 0 0 16px; font-family:'Moul', 'Khmer OS Muol', serif; font-size: 1rem; display: flex; align-items: center; justify-content: space-between;">
+        <span>P អ្នកសុំច្បាប់ (${toKhmerNum2(totalPermission)} នាក់)</span>
+        <button class="btn btn-secondary btn-sm" style="font-size:0.78rem; font-family:'Siemreap', sans-serif;"
+          onclick="addPermissionStudent('${currentAttSession}','${date}')"><i class="fas fa-plus official-icon"></i>បន្ថែម</button>
       </h3>
       ${permissionStudents.length === 0
-        ? `<div style="color:var(--text-secondary); font-size:0.9rem; padding:12px 0;">គ្មានអ្នកសុំច្បាប់ ✓</div>`
+        ? `<div style="color:var(--text-secondary); font-size:0.9rem; padding:12px 0; font-family:'Siemreap', sans-serif;"><i class="fas fa-check-circle official-icon" style="color:var(--success);"></i>គ្មានអ្នកសុំច្បាប់</div>`
         : `<div class="attendance-grid">
             ${permissionStudents.map(s => renderAttCard(s, 'permission', sessData)).join('')}
            </div>`
@@ -3253,10 +3369,10 @@ function renderAttCard(s, status, sessData) {
       </div>
       <div class="att-buttons">
         <button class="att-btn absent ${status === 'absent' ? 'active' : ''}"
-          onclick="setAttendance('${s.id}','absent')" title="អវត្តមាន">✗</button>
+          onclick="setAttendance('${s.id}','absent')" title="អវត្តមាន"><i class="fas fa-xmark"></i></button>
         <button class="att-btn permission ${status === 'permission' ? 'active' : ''}"
           onclick="setAttendance('${s.id}','permission')" title="សុំច្បាប់">P</button>
-        <button class="att-btn present" onclick="setAttendance('${s.id}','present')" title="មកដល់/ដកចេញ">✓</button>
+        <button class="att-btn present" onclick="setAttendance('${s.id}','present')" title="មកដល់/ដកចេញ"><i class="fas fa-check"></i></button>
       </div>
     </div>
   `;
@@ -3287,9 +3403,9 @@ function openStudentPickerModal(session, date, status) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title" style="color:${statusColor};">
-        ${status === 'absent' ? '✗' : 'P'} ជ្រើសសិស្ស — ${statusLabel}
+        ${status === 'absent' ? '<i class="fas fa-user-xmark official-icon"></i>' : '<i class="fas fa-file-signature official-icon"></i>'} ជ្រើសសិស្ស — ${statusLabel}
       </h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div style="margin-bottom:12px;">
       <input type="text" id="picker-search" placeholder="🔍 ស្វែងរកតាមឈ្មោះ..." oninput="filterPickerList()"
@@ -3373,10 +3489,10 @@ function renderAttendanceMonthly() {
   const now = new Date();
   const defaultMonth = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
   document.getElementById('main-content').innerHTML = `
-    <div class="page-header">
-      <h2 class="page-title">អវត្តមានប្រចាំខែ</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size: 1.6rem; margin: 0;">អវត្តមានប្រចាំខែ</h2>
       <div class="page-actions">
-        <input type="month" id="month-input" value="${defaultMonth}" onchange="renderMonthlyStats()">
+        <input type="month" id="month-input" value="${defaultMonth}" onchange="renderMonthlyStats()" style="padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--bg-secondary); color: var(--text-primary); font-family: inherit; font-size: 0.9rem;">
       </div>
     </div>
     <div id="monthly-stats"></div>
@@ -3416,18 +3532,18 @@ function renderMonthlyStats() {
   const currentStudents = appData.students.slice(startIndex, startIndex + perPage);
 
   document.getElementById('monthly-stats').innerHTML = `
-    ${printHeader(`សរុបអវត្តមានប្រចាំខែ ${m}/${year}`, `ថ្នាក់ទី ${appData.settings.className}`)}
+    ${printHeader(`សរុបអវត្តមានប្រចាំខែ ${toKhmerNum(m)}/${toKhmerNum(year)}`, `ថ្នាក់ទី ${appData.settings.className}`)}
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
-            <th class="text-center">ល.រ</th>
-            <th class="text-center">អត្តលេខ</th>
-            <th>គោត្តនាម-នាម</th>
-            <th class="text-center">ភេទ</th>
-            <th class="text-center">អវត្តមាន</th>
-            <th class="text-center">សុំច្បាប់</th>
-            <th class="text-center">សរុប</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ល.រ</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អត្តលេខ</th>
+            <th style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">គោត្តនាម-នាម</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ភេទ</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អវត្តមាន</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">សុំច្បាប់</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">សរុប</th>
           </tr>
         </thead>
         <tbody>
@@ -3435,14 +3551,14 @@ function renderMonthlyStats() {
             const i = startIndex + idx;
             const c = getAttendanceCount(s.id, startDate, endDate);
             return `
-              <tr>
-                <td class="text-center">${i+1}</td>
-                <td class="text-center">${escapeHtml(s.studentId)}</td>
-                <td>${escapeHtml(s.nameKh)}</td>
+              <tr style="font-family:'Siemreap', sans-serif;">
+                <td class="text-center">${toKhmerNum2(i+1)}</td>
+                <td class="text-center">${toKhmerNum(s.studentId)}</td>
+                <td style="font-weight: 500;">${escapeHtml(s.nameKh)}</td>
                 <td class="text-center">${escapeHtml(s.gender)}</td>
-                <td class="text-center text-danger">${c.absent}</td>
-                <td class="text-center text-warning">${c.permission}</td>
-                <td class="text-center"><strong>${c.total}</strong></td>
+                <td class="text-center text-danger" style="font-weight: 600;">${toKhmerNum2(c.absent)}</td>
+                <td class="text-center text-warning" style="font-weight: 600;">${toKhmerNum2(c.permission)}</td>
+                <td class="text-center"><strong>${toKhmerNum2(c.total)}</strong></td>
               </tr>
             `;
           }).join('')}
@@ -3450,10 +3566,10 @@ function renderMonthlyStats() {
       </table>
     </div>
     
-    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center;">
-      <button class="btn btn-secondary" onclick="_attMonthlyPage--; renderMonthlyStats();" ${_attMonthlyPage <= 1 ? 'disabled' : ''}>⬅️ មុន</button>
-      <span style="font-weight: 500; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${_attMonthlyPage} នៃ ${totalPages || 1}</span>
-      <button class="btn btn-secondary" onclick="_attMonthlyPage++; renderMonthlyStats();" ${_attMonthlyPage >= totalPages ? 'disabled' : ''}>បន្ទាប់ ➡️</button>
+    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center; font-family: 'Siemreap', sans-serif;">
+      <button class="btn btn-secondary" onclick="_attMonthlyPage--; renderMonthlyStats();" ${_attMonthlyPage <= 1 ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">⬅️ មុន</button>
+      <span style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${toKhmerNum2(_attMonthlyPage)} នៃ ${toKhmerNum2(totalPages || 1)}</span>
+      <button class="btn btn-secondary" onclick="_attMonthlyPage++; renderMonthlyStats();" ${_attMonthlyPage >= totalPages ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">បន្ទាប់ ➡️</button>
     </div>
   `;
 }
@@ -3475,11 +3591,11 @@ function renderAttendanceSemester() {
   const defEnd = hasSem1 ? s.sem1End : curMonth;
 
   document.getElementById('main-content').innerHTML = `
-    <div class="page-header">
-      <h2 class="page-title">អវត្តមានប្រចាំឆមាស</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size: 1.6rem; margin: 0;">អវត្តមានប្រចាំឆមាស</h2>
       <div class="page-actions">
-        ${hasSem1 ? `<button class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;" onclick="setSemesterRange('${s.sem1Start}','${s.sem1End}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> ឆមាសទី ១</button>` : ''}
-        ${hasSem2 ? `<button class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;" onclick="setSemesterRange('${s.sem2Start}','${s.sem2End}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> ឆមាសទី ២</button>` : ''}
+        ${hasSem1 ? `<button class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px; font-family:'Siemreap',sans-serif;" onclick="setSemesterRange('${s.sem1Start}','${s.sem1End}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> ឆមាសទី ១</button>` : ''}
+        ${hasSem2 ? `<button class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px; font-family:'Siemreap',sans-serif;" onclick="setSemesterRange('${s.sem2Start}','${s.sem2End}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> ឆមាសទី ២</button>` : ''}
       </div>
     </div>
     <input type="hidden" id="sem-start" value="${defStart}">
@@ -3507,7 +3623,7 @@ function renderSemesterStats() {
   const lastDay = new Date(ey, em, 0).getDate();
   const endDate = `${endMonth}-${String(lastDay).padStart(2,'0')}`;
 
-  const label = `(${startMonth} ដល់ ${endMonth})`;
+  const label = `(${toKhmerNum(startMonth)} ដល់ ${toKhmerNum(endMonth)})`;
   
   const sortedStudents = sortStudentsByName(appData.students);
   const perPage = 19;
@@ -3524,13 +3640,13 @@ function renderSemesterStats() {
       <table>
         <thead>
           <tr>
-            <th class="text-center">ល.រ</th>
-            <th class="text-center">អត្តលេខ</th>
-            <th>គោត្តនាម-នាម</th>
-            <th class="text-center">ភេទ</th>
-            <th class="text-center">អវត្តមាន</th>
-            <th class="text-center">សុំច្បាប់</th>
-            <th class="text-center">សរុប</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ល.រ</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អត្តលេខ</th>
+            <th style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">គោត្តនាម-នាម</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ភេទ</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អវត្តមាន</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">សុំច្បាប់</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">សរុប</th>
           </tr>
         </thead>
         <tbody>
@@ -3538,14 +3654,14 @@ function renderSemesterStats() {
             const i = startIndex + idx;
             const c = getAttendanceCount(s.id, startDate, endDate);
             return `
-              <tr>
-                <td class="text-center">${i+1}</td>
-                <td class="text-center">${escapeHtml(s.studentId)}</td>
-                <td>${escapeHtml(s.nameKh)}</td>
+              <tr style="font-family:'Siemreap', sans-serif;">
+                <td class="text-center">${toKhmerNum2(i+1)}</td>
+                <td class="text-center">${toKhmerNum(s.studentId)}</td>
+                <td style="font-weight: 500;">${escapeHtml(s.nameKh)}</td>
                 <td class="text-center">${escapeHtml(s.gender)}</td>
-                <td class="text-center text-danger">${c.absent}</td>
-                <td class="text-center text-warning">${c.permission}</td>
-                <td class="text-center"><strong>${c.total}</strong></td>
+                <td class="text-center text-danger" style="font-weight: 600;">${toKhmerNum2(c.absent)}</td>
+                <td class="text-center text-warning" style="font-weight: 600;">${toKhmerNum2(c.permission)}</td>
+                <td class="text-center"><strong>${toKhmerNum2(c.total)}</strong></td>
               </tr>
             `;
           }).join('')}
@@ -3553,15 +3669,13 @@ function renderSemesterStats() {
       </table>
     </div>
     
-    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center;">
-      <button class="btn btn-secondary" onclick="_attSemesterPage--; renderSemesterStats();" ${_attSemesterPage <= 1 ? 'disabled' : ''}>⬅️ មុន</button>
-      <span style="font-weight: 500; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${_attSemesterPage} នៃ ${totalPages || 1}</span>
-      <button class="btn btn-secondary" onclick="_attSemesterPage++; renderSemesterStats();" ${_attSemesterPage >= totalPages ? 'disabled' : ''}>បន្ទាប់ ➡️</button>
+    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center; font-family: 'Siemreap', sans-serif;">
+      <button class="btn btn-secondary" onclick="_attSemesterPage--; renderSemesterStats();" ${_attSemesterPage <= 1 ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">⬅️ មុន</button>
+      <span style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${toKhmerNum2(_attSemesterPage)} នៃ ${toKhmerNum2(totalPages || 1)}</span>
+      <button class="btn btn-secondary" onclick="_attSemesterPage++; renderSemesterStats();" ${_attSemesterPage >= totalPages ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">បន្ទាប់ ➡️</button>
     </div>
   `;
 }
-
-let _attYearlyPage = 1;
 
 function renderAttendanceYearly() {
   _attYearlyPage = 1;
@@ -3569,17 +3683,22 @@ function renderAttendanceYearly() {
   const hasSettings = s.sem1Start && s.sem1End && s.sem2Start && s.sem2End;
 
   document.getElementById('main-content').innerHTML = `
-    <div class="page-header">
-      <h2 class="page-title">អវត្តមានប្រចាំឆ្នាំ</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size: 1.6rem; margin: 0;">អវត្តមានប្រចាំឆ្នាំ</h2>
       <div class="page-actions">
       </div>
     </div>
-    ${hasSettings ? `
-    ` : `
-    `}
     <div id="yearly-stats"></div>
   `;
   if (hasSettings) renderYearlyStats();
+  else {
+    document.getElementById('yearly-stats').innerHTML = `
+      <div class="shell-card" style="border-left: 4px solid var(--warning); padding: 20px; font-family:'Siemreap', sans-serif;">
+        <h3 style="font-family:'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size:1.1rem; margin-bottom:8px;"><i class="fas fa-triangle-exclamation official-icon"></i>មិនទាន់បានកំណត់ឆមាស</h3>
+        <p>សូមចូលទៅកាន់ទំព័រ <strong>ការកំណត់</strong> ដើម្បីកំណត់កាលបរិច្ឆេទចាប់ផ្តើម និងបញ្ចប់នៃឆមាសទី១ និងឆមាសទី២ ជាមុនសិន។</p>
+      </div>
+    `;
+  }
 }
 
 // Helper: បំលែង YYYY-MM ទៅ {start, end} dates
@@ -3608,26 +3727,26 @@ function renderYearlyStats() {
   const currentStudents = sortedStudents.slice(startIndex, startIndex + perPage);
 
   document.getElementById('yearly-stats').innerHTML = `
-    ${printHeader(`សរុបអវត្តមានប្រចាំឆ្នាំ (${s.sem1Start} ដល់ ${s.sem2End})`, `ថ្នាក់ទី ${appData.settings.className}`)}
+    ${printHeader(`សរុបអវត្តមានប្រចាំឆ្នាំ (${toKhmerNum(s.sem1Start)} ដល់ ${toKhmerNum(s.sem2End)})`, `ថ្នាក់ទី ${appData.settings.className}`)}
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
-            <th rowspan="2" class="text-center">ល.រ</th>
-            <th rowspan="2" class="text-center">អត្តលេខ</th>
-            <th rowspan="2">គោត្តនាម-នាម</th>
-            <th rowspan="2" class="text-center">ភេទ</th>
-            <th colspan="2" class="text-center">ឆមាសទី ១</th>
-            <th colspan="2" class="text-center">ឆមាសទី ២</th>
-            <th colspan="2" class="text-center">សរុបឆ្នាំ</th>
+            <th rowspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal; vertical-align: middle;">ល.រ</th>
+            <th rowspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal; vertical-align: middle;">អត្តលេខ</th>
+            <th rowspan="2" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal; vertical-align: middle;">គោត្តនាម-នាម</th>
+            <th rowspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal; vertical-align: middle;">ភេទ</th>
+            <th colspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ឆមាសទី ១</th>
+            <th colspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ឆមាសទី ២</th>
+            <th colspan="2" class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">សរុបឆ្នាំ</th>
           </tr>
           <tr>
-            <th class="text-center">អវត្ត</th>
-            <th class="text-center">ច្បាប់</th>
-            <th class="text-center">អវត្ត</th>
-            <th class="text-center">ច្បាប់</th>
-            <th class="text-center">អវត្ត</th>
-            <th class="text-center">ច្បាប់</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អវត្ត</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ច្បាប់</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អវត្ត</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ច្បាប់</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">អវត្ត</th>
+            <th class="text-center" style="font-family:'Moul', 'Khmer OS Muol', serif; font-weight: normal;">ច្បាប់</th>
           </tr>
         </thead>
         <tbody>
@@ -3636,17 +3755,17 @@ function renderYearlyStats() {
             const s1 = getAttendanceCount(s.id, sem1.start, sem1.end);
             const s2 = getAttendanceCount(s.id, sem2.start, sem2.end);
             return `
-              <tr>
-                <td class="text-center">${i+1}</td>
-                <td class="text-center">${escapeHtml(s.studentId)}</td>
-                <td>${escapeHtml(s.nameKh)}</td>
+              <tr style="font-family:'Siemreap', sans-serif;">
+                <td class="text-center">${toKhmerNum2(i+1)}</td>
+                <td class="text-center">${toKhmerNum(s.studentId)}</td>
+                <td style="font-weight: 500;">${escapeHtml(s.nameKh)}</td>
                 <td class="text-center">${escapeHtml(s.gender)}</td>
-                <td class="text-center text-danger">${s1.absent}</td>
-                <td class="text-center text-warning">${s1.permission}</td>
-                <td class="text-center text-danger">${s2.absent}</td>
-                <td class="text-center text-warning">${s2.permission}</td>
-                <td class="text-center text-danger"><strong>${s1.absent + s2.absent}</strong></td>
-                <td class="text-center text-warning"><strong>${s1.permission + s2.permission}</strong></td>
+                <td class="text-center text-danger" style="font-weight: 600;">${toKhmerNum2(s1.absent)}</td>
+                <td class="text-center text-warning" style="font-weight: 600;">${toKhmerNum2(s1.permission)}</td>
+                <td class="text-center text-danger" style="font-weight: 600;">${toKhmerNum2(s2.absent)}</td>
+                <td class="text-center text-warning" style="font-weight: 600;">${toKhmerNum2(s2.permission)}</td>
+                <td class="text-center text-danger"><strong>${toKhmerNum2(s1.absent + s2.absent)}</strong></td>
+                <td class="text-center text-warning"><strong>${toKhmerNum2(s1.permission + s2.permission)}</strong></td>
               </tr>
             `;
           }).join('')}
@@ -3654,10 +3773,10 @@ function renderYearlyStats() {
       </table>
     </div>
     
-    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center;">
-      <button class="btn btn-secondary" onclick="_attYearlyPage--; renderYearlyStats();" ${_attYearlyPage <= 1 ? 'disabled' : ''}>⬅️ មុន</button>
-      <span style="font-weight: 500; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${_attYearlyPage} នៃ ${totalPages || 1}</span>
-      <button class="btn btn-secondary" onclick="_attYearlyPage++; renderYearlyStats();" ${_attYearlyPage >= totalPages ? 'disabled' : ''}>បន្ទាប់ ➡️</button>
+    <div class="pagination no-print" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center; font-family: 'Siemreap', sans-serif;">
+      <button class="btn btn-secondary" onclick="_attYearlyPage--; renderYearlyStats();" ${_attYearlyPage <= 1 ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">⬅️ មុន</button>
+      <span style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary);">ទំព័រ ${toKhmerNum2(_attYearlyPage)} នៃ ${toKhmerNum2(totalPages || 1)}</span>
+      <button class="btn btn-secondary" onclick="_attYearlyPage++; renderYearlyStats();" ${_attYearlyPage >= totalPages ? 'disabled' : ''} style="font-family:'Siemreap',sans-serif;">បន្ទាប់ ➡️</button>
     </div>
   `;
 }
@@ -3674,8 +3793,8 @@ function renderSubjectsManage() {
     <div class="page-header">
       <h2 class="page-title">គ្រប់គ្រងមុខវិជ្ជា</h2>
       <div class="page-actions">
-        <button class="btn btn-secondary" onclick="openMoeysPresetPicker()">📋 ផ្ទុកតារាងក្រសួង (ទី៧–១២)</button>
-        <button class="btn btn-primary" onclick="openSubjectForm()">➕ បន្ថែមមុខវិជ្ជា</button>
+        <button class="btn btn-secondary" onclick="openMoeysPresetPicker()"><i class="fas fa-table-list official-icon"></i>ផ្ទុកតារាងក្រសួង (ទី៧–១២)</button>
+        <button class="btn btn-primary" onclick="openSubjectForm()"><i class="fas fa-plus official-icon"></i>បន្ថែមមុខវិជ្ជា</button>
       </div>
     </div>
 
@@ -3726,7 +3845,7 @@ function renderSubjectsManage() {
                         <td class="text-center"><span class="badge" style="background: var(--accent-light); color: #fff;">${sub.maxScore}</span></td>
                         <td class="text-center"><span class="badge" style="background: var(--success); color: #fff;">×${sub.coefficient}</span></td>
                         <td class="text-center">${isSubjectInSemester(sub)
-                          ? '<span class="badge" style="background: var(--success); color: #fff;" title="មាន">✓</span>'
+                          ? '<span class="badge" style="background: var(--success); color: #fff;" title="មាន"><i class="fas fa-check"></i></span>'
                           : '<span class="badge" style="background: #e0e0e0; color: var(--text-secondary);" title="មិនមាន">—</span>'}</td>
                         <td>
                           <div class="actions-cell actions-cell-nowrap">
@@ -3790,7 +3909,7 @@ function openMoeysPresetPicker() {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">ផ្ទុកតារាងផ្លូវការ (ក្រសួងអប់រំ)</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div style="padding: 4px 2px 8px;">
       <p style="color:var(--text-secondary); margin-bottom:14px; line-height:1.6;">
@@ -3833,7 +3952,7 @@ function openSubjectForm(index) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">${isEdit ? 'កែប្រែមុខវិជ្ជា' : 'បន្ថែមមុខវិជ្ជាថ្មី'}</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <form id="subject-form" onsubmit="event.preventDefault(); saveSubject(${isEdit ? index : 'null'});">
       <div class="form-grid">
@@ -3861,7 +3980,7 @@ function openSubjectForm(index) {
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">បោះបង់</button>
-        <button type="submit" class="btn btn-primary">💾 រក្សាទុក</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុក</button>
       </div>
     </form>
   `);
@@ -4186,7 +4305,7 @@ function showClearScoresConfirm(subjectName, monthField) {
     <div id="clear-confirm-modal" class="modal-overlay" style="display:flex; justify-content:center; align-items:center; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:9999; backdrop-filter:blur(3px);">
       <div class="modal-content card" style="width: 400px; padding: 30px; text-align: center; position: relative; animation: popIn 0.3s ease-out; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
         <div id="clear-confirm-step1">
-          <div style="font-size: 3rem; margin-bottom: 15px;">⚠️</div>
+          <div style="font-size: 2.8rem; margin-bottom: 15px; color: var(--warning);"><i class="fas fa-triangle-exclamation"></i></div>
           <h3 style="margin-bottom: 15px; font-family: 'Moul', cursive; font-size: 1.2rem;">បញ្ជាក់ការលុប</h3>
           <p style="margin-bottom: 25px; color: var(--text-secondary); line-height: 1.6; font-size: 0.95rem;">${msg}</p>
           <div style="display: flex; gap: 10px; justify-content: center;">
@@ -4402,7 +4521,7 @@ async function teacherHasMonitorAccount() {
 function showNoMonitorWarningModal() {
   openModal(`
     <div class="lock-modal">
-      <div style="font-size:56px; line-height:1; margin-bottom:10px;">⚠️</div>
+      <div style="font-size:48px; line-height:1; margin-bottom:12px; color: var(--warning);"><i class="fas fa-triangle-exclamation"></i></div>
       <h2 class="lock-modal-title">មិនទាន់មានប្រធានថ្នាក់</h2>
       <p class="lock-modal-msg">
         មិនទាន់បានកំណត់សិស្សសម្រាប់ជួយយកអវត្តមាន និងបញ្ចូលពិន្ទុនោះទេ!<br><br>
@@ -4411,7 +4530,7 @@ function showNoMonitorWarningModal() {
       </p>
       <div class="lock-modal-actions">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">បិទ</button>
-        <button type="button" class="btn btn-primary" onclick="closeModal(); navigate('monitor-management');">➕ បង្កើតគណនីប្រធានថ្នាក់</button>
+        <button type="button" class="btn btn-primary" onclick="closeModal(); navigate('monitor-management');"><i class="fas fa-user-plus official-icon"></i>បង្កើតគណនីប្រធានថ្នាក់</button>
       </div>
     </div>
   `);
@@ -4461,14 +4580,14 @@ function showPeriodLockModal(label, willLock, onConfirm) {
   openModal(`
     <div class="lock-modal">
       <div class="lock-anim ${willLock ? 'is-locking' : 'is-unlocking'}">${lockSvg}</div>
-      <h2 class="lock-modal-title">${willLock ? '🔒 ចាក់សោ' : '🔓 ដោះសោ'} ${escapeHtml(label)}?</h2>
+      <h2 class="lock-modal-title">${willLock ? '<i class="fas fa-lock official-icon"></i>ចាក់សោ' : '<i class="fas fa-lock-open official-icon"></i>ដោះសោ'} ${escapeHtml(label)}?</h2>
       <p class="lock-modal-msg">${willLock
         ? `ប្រធានថ្នាក់នឹង <strong>មិនអាចកែ</strong> ពិន្ទុ${escapeHtml(label)} បានទេ។`
         : `ប្រធានថ្នាក់នឹង <strong>អាចកែ</strong> ពិន្ទុ${escapeHtml(label)} វិញ។`}</p>
       <div class="lock-modal-actions">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">បោះបង់</button>
         <button type="button" class="btn ${willLock ? 'btn-danger' : 'btn-success'}" onclick="confirmPeriodLock()">
-          ${willLock ? '🔒 ចាក់សោ' : '🔓 ដោះសោ'}
+          ${willLock ? '<i class="fas fa-lock official-icon"></i>ចាក់សោ' : '<i class="fas fa-lock-open official-icon"></i>ដោះសោ'}
         </button>
       </div>
     </div>
@@ -4489,14 +4608,14 @@ function periodLockBar(periodKey, periodLabel, onToggleAttr) {
   const locked = isPeriodLocked(periodKey);
   if (isMonitorRole()) {
     if (!locked) return '';
-    return `<div class="period-lock-note">🔒 ${escapeHtml(periodLabel)} ត្រូវបានចាក់សោដោយអ្នកគ្រប់គ្រងថ្នាក់ — មិនអាចកែពិន្ទុបានទេ</div>`;
+    return `<div class="period-lock-note"><i class="fas fa-lock official-icon"></i>${escapeHtml(periodLabel)} ត្រូវបានចាក់សោដោយអ្នកគ្រប់គ្រងថ្នាក់ — មិនអាចកែពិន្ទុបានទេ</div>`;
   }
   return `<div class="period-lock-bar ${locked ? 'locked' : ''}">
     <span>${locked
-      ? '🔒 <strong>' + escapeHtml(periodLabel) + '</strong> ត្រូវបានចាក់សោ — ប្រធានថ្នាក់មិនអាចកែបានទេ'
-      : '🔓 <strong>' + escapeHtml(periodLabel) + '</strong> ប្រធានថ្នាក់អាចកែពិន្ទុបាន'}</span>
+      ? '<i class="fas fa-lock official-icon"></i><strong>' + escapeHtml(periodLabel) + '</strong> ត្រូវបានចាក់សោ — ប្រធានថ្នាក់មិនអាចកែបានទេ'
+      : '<i class="fas fa-lock-open official-icon"></i><strong>' + escapeHtml(periodLabel) + '</strong> ប្រធានថ្នាក់អាចកែពិន្ទុបាន'}</span>
     <button type="button" class="btn btn-sm ${locked ? 'btn-success' : 'btn-warning'}" onclick="${onToggleAttr}">
-      ${locked ? '🔓 ដោះសោ' : '🔒 ចាក់សោសម្រាប់ប្រធានថ្នាក់'}
+      ${locked ? '<i class="fas fa-lock-open official-icon"></i>ដោះសោ' : '<i class="fas fa-lock official-icon"></i>ចាក់សោសម្រាប់ប្រធានថ្នាក់'}
     </button>
   </div>`;
 }
@@ -4523,13 +4642,13 @@ function renderMonthlyExamTable() {
 
   if (appData.subjects.length === 0) {
     document.getElementById('exam-table').innerHTML = `
-      <div class="card"><div class="empty-state"><div class="icon">📚</div>មិនទាន់មានមុខវិជ្ជា<br><br>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-book-open"></i></div>មិនទាន់មានមុខវិជ្ជា<br><br>
         <button class="btn btn-primary" onclick="navigate('subjects-manage')">បន្ថែមមុខវិជ្ជា</button>
       </div></div>`;
     return;
   }
   if (appData.students.length === 0) {
-    document.getElementById('exam-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>`;
+    document.getElementById('exam-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>`;
     return;
   }
 
@@ -4778,7 +4897,7 @@ function openPrintWindow(html, w, h) {
   const bs = 'border:none;border-radius:8px;padding:9px 22px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;';
   bar.innerHTML =
     '<button id="pp-print" style="' + bs + 'background:#ffd54f;color:#1a237e;">🖨️ ព្រីន / រក្សាជា PDF</button>' +
-    '<button id="pp-close" style="' + bs + 'background:#ef5350;color:#fff;">✕ បិទ</button>';
+    '<button id="pp-close" style="' + bs + 'background:#ef5350;color:#fff;"><i class="fas fa-xmark official-icon"></i>បិទ</button>';
 
   const stage = document.createElement('div');
   stage.style.cssText = 'flex:1 1 auto;width:100%;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:0 16px 28px;scrollbar-width:none;';
@@ -6797,12 +6916,12 @@ function renderExam3Months(period, keepPage = false) {
 
 function render3MonthsTable(months, monthLabels, periodLabel, period) {
   if (appData.subjects.length === 0) {
-    return `<div class="card"><div class="empty-state"><div class="icon">📚</div>មិនទាន់មានមុខវិជ្ជា<br><br>
+    return `<div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-book-open"></i></div>មិនទាន់មានមុខវិជ្ជា<br><br>
       <button class="btn btn-primary" onclick="navigate('subjects-manage')">បន្ថែមមុខវិជ្ជា</button>
     </div></div>`;
   }
   if (appData.students.length === 0) {
-    return `<div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>`;
+    return `<div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>`;
   }
 
   // គណនាមធ្យមភាគ​នៃខែទាំងបី
@@ -6933,7 +7052,7 @@ function renderSemesterAverage(semNum, keepPage = false) {
       <div class="page-header">
         <h2 class="page-title">មធ្យមភាគប្រចាំឆមាសទី ${semNum}</h2>
       </div>
-      <div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>
     `;
     return;
   }
@@ -7111,14 +7230,14 @@ function renderSemesterExamTable(semNum) {
 
   if (subjects.length === 0) {
     document.getElementById('exam-table').innerHTML = `
-      <div class="card"><div class="empty-state"><div class="icon">📚</div>មិនទាន់មានមុខវិជ្ជា​សម្រាប់​ការ​ប្រឡង​ឆមាស<br>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-book-open"></i></div>មិនទាន់មានមុខវិជ្ជា​សម្រាប់​ការ​ប្រឡង​ឆមាស<br>
         <small>សូម​ធីក​"រួមបញ្ចូលក្នុងការប្រឡងឆមាស" លើ​មុខវិជ្ជា ​ឬ​បន្ថែម​មុខវិជ្ជា​ថ្មី</small><br><br>
         <button class="btn btn-primary" onclick="navigate('subjects-manage')">គ្រប់គ្រងមុខវិជ្ជា</button>
       </div></div>`;
     return;
   }
   if (appData.students.length === 0) {
-    document.getElementById('exam-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>`;
+    document.getElementById('exam-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>`;
     return;
   }
 
@@ -7350,7 +7469,7 @@ function renderExamYearly() {
       <div class="page-header">
         <h2 class="page-title">ពិន្ទុដំណាច់ឆ្នាំ</h2>
       </div>
-      <div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>
     `;
     return;
   }
@@ -7359,7 +7478,7 @@ function renderExamYearly() {
       <div class="page-header">
         <h2 class="page-title">ពិន្ទុដំណាច់ឆ្នាំ</h2>
       </div>
-      <div class="card"><div class="empty-state"><div class="icon">📚</div>មិនទាន់មានមុខវិជ្ជា​សម្រាប់​ការ​ប្រឡង​ឆមាស<br>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-book-open"></i></div>មិនទាន់មានមុខវិជ្ជា​សម្រាប់​ការ​ប្រឡង​ឆមាស<br>
         <small>សូម​ធីក "រួមបញ្ចូលក្នុងការប្រឡងឆមាស" លើ​មុខវិជ្ជា</small><br><br>
         <button class="btn btn-primary" onclick="navigate('subjects-manage')">គ្រប់គ្រងមុខវិជ្ជា</button>
       </div></div>`;
@@ -7559,7 +7678,7 @@ function _doSort(tbody, tableSelector, btn, btnSortText, btnResetText) {
       r.querySelector('td:first-child').textContent = i + 1; // លេខរៀងថ្មី
     });
     tbody.dataset.sortedByRank = '1';
-    if (btn) btn.textContent = btnResetText;
+    if (btn) btn.innerHTML = btnResetText;
   } else {
     rows.sort((a, b) => parseInt(a.dataset.origIndex) - parseInt(b.dataset.origIndex));
     rows.forEach((r, i) => {
@@ -7567,7 +7686,7 @@ function _doSort(tbody, tableSelector, btn, btnSortText, btnResetText) {
       r.querySelector('td:first-child').textContent = i + 1; // ត្រឡប់លេខរៀងដើម
     });
     tbody.dataset.sortedByRank = '0';
-    if (btn) btn.textContent = btnSortText;
+    if (btn) btn.innerHTML = btnSortText;
   }
 }
 
@@ -7578,7 +7697,7 @@ function sortTableByRank() {
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const btn = document.querySelector('.btn-warning');
-  _doSort(tbody, table, btn, '🏆 តម្រៀប Rank', '🔢 លំដាប់ដើម');
+  _doSort(tbody, table, btn, '<i class="fas fa-trophy official-icon"></i>តម្រៀប Rank', '<i class="fas fa-list-ol official-icon"></i>លំដាប់ដើម');
 }
 
 // sortByRank — ប្រើសម្រាប់ monthly exam table (មាន input live)
@@ -7588,7 +7707,7 @@ function sortByRank() {
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const btn = document.getElementById('sort-rank-btn');
-  _doSort(tbody, table, btn, '🏆 តម្រៀប Rank', '🔢 លំដាប់ដើម');
+  _doSort(tbody, table, btn, '<i class="fas fa-trophy official-icon"></i>តម្រៀប Rank', '<i class="fas fa-list-ol official-icon"></i>លំដាប់ដើម');
 }
 
 /* ========================================================
@@ -7978,7 +8097,7 @@ function deleteMyAccount() {
     </div>
     <div style="padding:4px 0 16px;">
       <div style="background:#fde8e8;border:1px solid var(--danger);border-radius:10px;padding:12px 16px;margin-bottom:16px;color:var(--danger);font-size:0.9rem;">
-        ⚠️ សកម្មភាពនេះនឹងលុបគណនី <strong>${escapeHtml(auth.username)}</strong> និងទិន្នន័យសិស្ស/ពិន្ទុ/អវត្តមានទាំងអស់ជាអចិន្ត្រៃយ៍។ វាមិនអាចត្រឡប់ក្រោយវិញបានទេ!
+        <i class="fas fa-triangle-exclamation official-icon" style="color:var(--danger);"></i>សកម្មភាពនេះនឹងលុបគណនី <strong>${escapeHtml(auth.username)}</strong> និងទិន្នន័យសិស្ស/ពិន្ទុ/អវត្តមានទាំងអស់ជាអចិន្ត្រៃយ៍។ វាមិនអាចត្រឡប់ក្រោយវិញបានទេ!
       </div>
       <div class="form-group" style="margin-bottom:16px;">
         <label>បញ្ចូលពាក្យសម្ងាត់របស់អ្នកម្តងទៀត ដើម្បីបញ្ជាក់ *</label>
@@ -8032,70 +8151,91 @@ async function confirmDeleteMyAccount() {
 }
 
 /* ========================================================
-   SETTINGS PAGE
+   SETTINGS PAGE & CLICKABLE SCHOOL LOGO
    ======================================================== */
+function triggerSidebarLogoUpload() {
+  const input = document.getElementById('sidebar-logo-upload');
+  if (input) input.click();
+}
+
+function applyCustomSchoolLogo() {
+  const customLogo = (appData && appData.settings && appData.settings.schoolLogo) || localStorage.getItem('classroom_custom_logo') || '';
+  const src = customLogo || 'Logo.png';
+  const sidebarImg = document.getElementById('sidebar-logo-img');
+  if (sidebarImg) sidebarImg.src = src;
+  document.querySelectorAll('.auth-logo img').forEach(img => { img.src = src; });
+}
+
+function handleSidebarLogoChange(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('សូមជ្រើសរើសឯកសាររូបភាពប៉ុណ្ណោះ (PNG, JPG, WEBP)', true);
+    input.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const maxDim = 360;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      // Use PNG to preserve transparent background cleanly
+      const dataUrl = canvas.toDataURL('image/png');
+      if (!appData.settings) appData.settings = {};
+      appData.settings.schoolLogo = dataUrl;
+      try { localStorage.setItem('classroom_custom_logo', dataUrl); } catch (err) {}
+      applyCustomSchoolLogo();
+      saveData();
+      showToast('បានផ្លាស់ប្តូររូបសញ្ញាសាលាដោយជោគជ័យ');
+      input.value = '';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function updateSidebarLabels() {
-  const className = appData.settings.className || '៧A';
-  const teacher = appData.settings.teacherName || '';
-  const school = appData.settings.schoolName || '';
-  const classEl = document.getElementById('sidebar-class-name');
-  const subEl = document.getElementById('sidebar-teacher-name');
+  const school = (appData && appData.settings && appData.settings.schoolName) || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
+  const appTitle = (appData && appData.settings && appData.settings.appTitle) || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
 
-  // បន្ទាត់ទី១ (ធំ) = ឈ្មោះសាលា បើមាន, បើគ្មានទេ = ឈ្មោះថ្នាក់
-  if (classEl) {
-    classEl.textContent = school ? school : `ថ្នាក់ទី ${className}`;
+  const schoolTitleEl = document.getElementById('sidebar-school-title');
+  if (schoolTitleEl) {
+    schoolTitleEl.textContent = school;
+  }
+  document.title = appTitle;
+  document.querySelectorAll('.auth-title').forEach(el => { el.textContent = appTitle; });
+
+  // Apply saved theme & custom colors from account data if present
+  if (appData && appData.settings) {
+    if (appData.settings.theme && THEMES[appData.settings.theme]) {
+      setTheme(appData.settings.theme, !!appData.settings.customColors);
+    }
+    if (appData.settings.customColors) {
+      applyCustomColors(appData.settings.customColors, false);
+    }
   }
 
-  // បន្ទាត់ក្រោម = ថ្នាក់ + គ្រូ
-  if (subEl) {
-    let lines = '';
-    if (school) {
-      // បើមានសាលា បង្ហាញ ថ្នាក់ ជាបន្ទាត់ដាច់ដោយឡែក
-      lines += `<div style="font-weight:400; color:#fff; font-size:0.9rem;">ថ្នាក់ទី ${escapeHtml(className)}</div>`;
-    }
-    if (teacher) {
-      lines += `<div class="sidebar-teacher-line" style="font-size:0.72rem; margin-top:6px; color: var(--accent-light);">អ្នកគ្រប់គ្រង ${escapeHtml(teacher)}</div>`;
-    }
-    if (!school && !teacher) {
-      lines = 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
-    }
-    subEl.innerHTML = lines;
-  }
+  // Ensure any legacy class-selector element is removed
+  const oldSelector = document.getElementById('sidebar-class-selector-wrapper');
+  if (oldSelector) oldSelector.remove();
 
-  // If admin/superadmin, show class selector dropdown in the sidebar
-  const sidebarHeader = document.querySelector('.sidebar-inner .sidebar-header');
-  if (sidebarHeader && auth && (auth.role === 'admin' || auth.role === 'superadmin')) {
-    let selectorWrapper = document.getElementById('sidebar-class-selector-wrapper');
-    if (!selectorWrapper) {
-      const div = document.createElement('div');
-      div.id = 'sidebar-class-selector-wrapper';
-      div.style.marginTop = '12px';
-      div.style.padding = '0 5px';
-      div.innerHTML = `
-        <label style="font-size:0.68rem; color:#ccc; display:block; margin-bottom:4px; font-weight:500;">ស្កូបគ្រប់គ្រងថ្នាក់៖</label>
-        <select id="sidebar-class-selector" onchange="switchClassScope(this.value)" style="width:100%; padding:6px; border-radius:6px; border:1px solid rgba(255,255,255,0.15); background:rgba(0,0,0,0.2); color:#fff; font-size:0.8rem; cursor:pointer;">
-        </select>
-      `;
-      sidebarHeader.appendChild(div);
-      selectorWrapper = div;
-    }
-    const selector = document.getElementById('sidebar-class-selector');
-    if (selector && window.availableClassesList) {
-      const currentTarget = localStorage.getItem('target_class_username') || '';
-      let html = `<option value="">-- ថ្នាក់របស់ខ្ញុំ (លំនាំដើម) --</option>`;
-      window.availableClassesList.forEach(c => {
-        const label = `${c.teacherName || c.username} (${c.username})`;
-        html += `<option value="${c.username}" ${currentTarget === c.username ? 'selected' : ''}>${escapeHtml(label)}</option>`;
-      });
-      selector.innerHTML = html;
-    }
-  } else {
-    const selectorWrapper = document.getElementById('sidebar-class-selector-wrapper');
-    if (selectorWrapper) selectorWrapper.remove();
-  }
+  // Apply custom school logo if configured
+  applyCustomSchoolLogo();
+
+  const auth = getAuth();
 
   // Hide users-management tab if user is not admin
-  const auth = getAuth();
 
   // ស្ដារ​ម៉ឺនុយ​ចំហៀង​ឲ្យ​ដូច​ដើម​សិន (លុប​ការ​លាក់​ដែល monitor mode បាន​ធ្វើ)
   // ដោយ​សារ logout/login មិន reload page ត្រូវ​សម្អាត DOM ដែល monitor កែ ដើម្បី​កុំ​ឲ្យ​គ្រូ​ឃើញ​ម៉ឺនុយ​ខ្វះ
@@ -8239,10 +8379,10 @@ function renderSettings() {
   const semDef = defaultSemesterMonths(s.schoolYear); // ខែ​ឆមាស​លំនាំដើម​តាម​ឆ្នាំ​សិក្សា
   document.getElementById('main-content').innerHTML = `
     <div class="page-header">
-      <h2 class="page-title">⚙️ ការកំណត់</h2>
+      <h2 class="page-title"><i class="fas fa-gear official-icon" style="color:var(--accent);"></i>ការកំណត់</h2>
       <div class="page-actions">
-        <button type="button" class="btn btn-secondary" onclick="openListsModal('addr')">📍 បញ្ជីទីលំនៅ</button>
-        <button type="button" class="btn btn-secondary" onclick="openListsModal('job')">💼 បញ្ជីមុខរបរ</button>
+        <button type="button" class="btn btn-secondary" onclick="openListsModal('addr')"><i class="fas fa-location-dot official-icon"></i>បញ្ជីទីលំនៅ</button>
+        <button type="button" class="btn btn-secondary" onclick="openListsModal('job')"><i class="fas fa-briefcase official-icon"></i>បញ្ជីមុខរបរ</button>
       </div>
     </div>
 
@@ -8268,6 +8408,24 @@ function renderSettings() {
             <div class="form-group">
               <label>ឈ្មោះសាលា</label>
               <input type="text" name="schoolName" value="${escapeHtml(s.schoolName || '')}" placeholder="ឧ. អនុវិទ្យាល័យ ៧ មករា">
+            </div>
+            <div class="form-group">
+              <label>ឈ្មោះប្រព័ន្ធ (ចំណងជើងកម្មវិធី)</label>
+              <input type="text" name="appTitle" value="${escapeHtml(s.appTitle || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន')}" placeholder="ឧ. កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន">
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; padding: 12px 14px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <img src="${escapeHtml(s.schoolLogo || localStorage.getItem('classroom_custom_logo') || 'Logo.png')}" alt="School Logo" style="width: 48px; height: 48px; object-fit: contain;">
+              <div>
+                <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">រូបសញ្ញាសាលារៀន (Logo)</div>
+                <div style="font-size: 0.76rem; color: var(--text-secondary);">ចុចប៊ូតុង ឬចុចលើ Logo នៅ Sidebar ដើម្បីផ្លាស់ប្តូរ</div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="triggerSidebarLogoUpload()"><i class="fas fa-upload official-icon"></i>ប្ដូរ Logo</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="resetSchoolLogo()"><i class="fas fa-rotate-left official-icon"></i>ដើម</button>
             </div>
           </div>
 
@@ -8329,33 +8487,75 @@ function renderSettings() {
         </div>
 
         <div class="card" style="margin: 0;">
-        <h3 class="section-title">ជ្រើសរើស Theme ពណ៌</h3>
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 12px;">
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'warm' ? 'active' : ''}" data-theme-val="warm" onclick="setTheme('warm')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #8b4513, #d4a574);"></span>
-            <span>ក្តៅសិល្បៈ</span>
+        <h3 class="section-title"><i class="fas fa-palette official-icon" style="color:var(--accent);"></i>ជ្រើសរើស Theme ពណ៌សាលារៀន</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 12px;">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'classic' ? 'active' : ''}" data-theme-val="classic" onclick="setTheme('classic')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #1E3A8A 50%, #3B82F6 50%);"></span>
+            <span style="font-size:0.84rem;"><strong>ស្តង់ដារវិជ្ជាជីវៈ</strong></span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'ocean' ? 'active' : ''}" data-theme-val="ocean" onclick="setTheme('ocean')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #1e3a5f, #6ba3d8);"></span>
-            <span>សមុទ្រ</span>
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'modern' ? 'active' : ''}" data-theme-val="modern" onclick="setTheme('modern')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #0F766E 50%, #10B981 50%);"></span>
+            <span style="font-size:0.84rem;"><strong>ទំនើបស្រស់ស្រាយ</strong></span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'forest' ? 'active' : ''}" data-theme-val="forest" onclick="setTheme('forest')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #1f3d2a, #7ab590);"></span>
-            <span>ព្រៃ</span>
+          <div class="theme-option ${(document.documentElement.getAttribute('data-theme') === 'academic' || document.documentElement.getAttribute('data-theme') === 'warm') ? 'active' : ''}" data-theme-val="academic" onclick="setTheme('academic')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #1E293B 50%, #3B6CA8 50%);"></span>
+            <span style="font-size:0.84rem;"><strong>សិក្សាធិការថ្លៃថ្នូរ</strong></span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'sunset' ? 'active' : ''}" data-theme-val="sunset" onclick="setTheme('sunset')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #5d2a4a, #e89ab7);"></span>
-            <span>ព្រះអាទិត្យលិច</span>
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'forest' ? 'active' : ''}" data-theme-val="forest" onclick="setTheme('forest')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #1f3d2a 50%, #7ab590 50%);"></span>
+            <span style="font-size:0.84rem;">បៃតងធម្មជាតិ</span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'coffee' ? 'active' : ''}" data-theme-val="coffee" onclick="setTheme('coffee')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #3d2817, #d4a87a);"></span>
-            <span>កាហ្វេ</span>
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'coffee' ? 'active' : ''}" data-theme-val="coffee" onclick="setTheme('coffee')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #3d2817 50%, #d4a87a 50%);"></span>
+            <span style="font-size:0.84rem;">កាហ្វេកក់ក្ដៅ</span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'dark' ? 'active' : ''}" data-theme-val="dark" onclick="setTheme('dark')" style="justify-content: center; padding: 12px; background: var(--bg-primary); border: 1px solid var(--border);">
-            <span class="theme-dot" style="background: linear-gradient(135deg, #12141a, #5b9fde);"></span>
-            <span>ងងឹត</span>
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'dark' ? 'active' : ''}" data-theme-val="dark" onclick="setTheme('dark')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+            <span class="theme-dot" style="background: linear-gradient(135deg, #12141a 50%, #5b9fde 50%);"></span>
+            <span style="font-size:0.84rem;">ងងឹត (Dark)</span>
           </div>
         </div>
+
+        <!-- Custom Color Picker Section -->
+        ${(() => {
+          const cs = getComputedStyle(document.documentElement);
+          const pickHex = (v, fb) => { const x = (cs.getPropertyValue(v) || '').trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : fb; };
+          const cc = s.customColors || {};
+          const cPrimary = cc.primary || pickHex('--bg-sidebar', '#1E3A8A');
+          const cSecondary = cc.secondary || pickHex('--accent', '#3B82F6');
+          const cAccent = cc.accent || pickHex('--warning', '#F59E0B');
+          const cBg = cc.background || pickHex('--bg-primary', '#F8FAFC');
+          const cText = cc.text || pickHex('--text-primary', '#1E293B');
+          return `
+          <div style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border);">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 12px; flex-wrap:wrap; gap:8px;">
+              <h4 style="margin:0; font-size:0.9rem; color:var(--text-primary);"><i class="fas fa-sliders official-icon" style="color:var(--accent);"></i>កំណត់ពណ៌ផ្ទាល់ខ្លួនតាមចិត្ត (Custom Colors)</h4>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomColors()" style="font-size:0.78rem; padding:4px 10px;"><i class="fas fa-rotate-left official-icon"></i>កំណត់ឡើងវិញ</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;">
+              <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                <input type="color" id="cp-primary" value="${cPrimary}" oninput="onCustomColorInput()" style="width:30px; height:30px; border:none; background:none; cursor:pointer; padding:0;">
+                <div><div style="font-weight:600;">ពណ៌គោល / Sidebar</div><code id="cp-primary-hex" style="font-size:0.72rem;color:var(--text-secondary);">${cPrimary.toUpperCase()}</code></div>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                <input type="color" id="cp-secondary" value="${cSecondary}" oninput="onCustomColorInput()" style="width:30px; height:30px; border:none; background:none; cursor:pointer; padding:0;">
+                <div><div style="font-weight:600;">ប៊ូតុង / Active</div><code id="cp-secondary-hex" style="font-size:0.72rem;color:var(--text-secondary);">${cSecondary.toUpperCase()}</code></div>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                <input type="color" id="cp-accent" value="${cAccent}" oninput="onCustomColorInput()" style="width:30px; height:30px; border:none; background:none; cursor:pointer; padding:0;">
+                <div><div style="font-weight:600;">ពណ៌រំលេច</div><code id="cp-accent-hex" style="font-size:0.72rem;color:var(--text-secondary);">${cAccent.toUpperCase()}</code></div>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                <input type="color" id="cp-bg" value="${cBg}" oninput="onCustomColorInput()" style="width:30px; height:30px; border:none; background:none; cursor:pointer; padding:0;">
+                <div><div style="font-weight:600;">ផ្ទៃខាងក្រោយ</div><code id="cp-bg-hex" style="font-size:0.72rem;color:var(--text-secondary);">${cBg.toUpperCase()}</code></div>
+              </label>
+              <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                <input type="color" id="cp-text" value="${cText}" oninput="onCustomColorInput()" style="width:30px; height:30px; border:none; background:none; cursor:pointer; padding:0;">
+                <div><div style="font-weight:600;">ពណ៌អក្សរ</div><code id="cp-text-hex" style="font-size:0.72rem;color:var(--text-secondary);">${cText.toUpperCase()}</code></div>
+              </label>
+            </div>
+          </div>`;
+        })()}
+
         <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);">
           <button type="button" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;" onclick="navigate('dashboard')">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> បោះបង់
@@ -8389,6 +8589,8 @@ function saveSettings() {
   appData.settings.teacherName = (data.get('teacherName') || '').trim();
   appData.settings.teacherGender = data.get('teacherGender') || 'ប្រុស';
   appData.settings.schoolName = (data.get('schoolName') || '').trim();
+  appData.settings.appTitle = (data.get('appTitle') || '').trim() || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
+  appData.settings.theme = document.documentElement.getAttribute('data-theme') || 'classic';
   appData.settings.departmentName = (data.get('departmentName') || '').trim();
   appData.settings.provinceName = (data.get('provinceName') || '').trim();
   appData.settings.principalName = (data.get('principalName') || '').trim();
@@ -8418,7 +8620,7 @@ const ICO_CLOSE = '<i class="fas fa-times-circle"></i>';
 function listsInnerHtml(type) {
   const isAddr = type === 'addr';
   const arr = isAddr ? (appData.addresses || []) : (appData.jobs || []);
-  const title = isAddr ? '📍 ទីលំនៅ' : '💼 មុខរបរ';
+  const title = isAddr ? '<i class="fas fa-location-dot official-icon"></i>ទីលំនៅ' : '<i class="fas fa-briefcase official-icon"></i>មុខរបរ';
   const placeholder = isAddr ? 'ឧ. ភូមិស្វាយ ខ.ស្វាយរៀង' : 'ឧ. កសិករ, មន្ត្រីរាជការ...';
   const newId = isAddr ? 'new-addr-input' : 'new-job-input';
   const containerId = isAddr ? 'addr-list-container' : 'job-list-container';
@@ -8429,7 +8631,7 @@ function listsInnerHtml(type) {
         <div class="list-manage-row" id="${type}-row-${i}">
           <input type="text" class="list-manage-input" value="${escapeHtml(v)}"
             onchange="updateListItem('${type}', ${i}, this.value)">
-          <button type="button" class="btn-list-del" onclick="deleteListItem('${type}', ${i})" title="លុប">🗑</button>
+          <button type="button" class="btn-list-del" onclick="deleteListItem('${type}', ${i})" title="លុប"><i class="fas fa-trash-alt"></i></button>
         </div>`).join('');
 
   return `
@@ -8449,11 +8651,11 @@ function listsInnerHtml(type) {
 function openListsModal(type) {
   type = (type === 'job') ? 'job' : 'addr'; // លំនាំ​ដើម = ទីលំនៅ
   window._currentListType = type;
-  const heading = type === 'addr' ? '📍 គ្រប់គ្រងបញ្ជីទីលំនៅ' : '💼 គ្រប់គ្រងបញ្ជីមុខរបរ';
+  const heading = type === 'addr' ? '<i class="fas fa-location-dot official-icon"></i>គ្រប់គ្រងបញ្ជីទីលំនៅ' : '<i class="fas fa-briefcase official-icon"></i>គ្រប់គ្រងបញ្ជីមុខរបរ';
   openModal(`
     <div class="modal-header">
       <div class="modal-title">${heading}</div>
-      <button class="close-btn" onclick="closeListsModal()">✕</button>
+      <button class="close-btn" onclick="closeListsModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div id="lists-modal-body" data-list-type="${type}">${listsInnerHtml(type)}</div>
     <div class="modal-footer">
@@ -8724,7 +8926,7 @@ function renderAbout() {
                   <div class="content" style="width: 100%;">
                       <h3>Create by Vthe</h3>
                       <p style="font-weight:600; color: var(--accent); font-size: 1.05rem; margin-bottom: 8px;">អ្នកអភិវឌ្ឍន៍កម្មវិធី</p>
-                      <p style="margin-bottom: 15px;"><a href="#" style="color: var(--text-primary); text-decoration: none; font-weight: 700;">📞 ទំនាក់ទំនងសាកសួរព័ត៌មាន</a></p>
+                      <p style="margin-bottom: 15px;"><a href="#" style="color: var(--text-primary); text-decoration: none; font-weight: 700;"><i class="fas fa-phone official-icon"></i>ទំនាក់ទំនងសាកសួរព័ត៌មាន</a></p>
                       
                       <p style="font-size: 0.85rem; font-style: italic; color: var(--text-secondary); border-top: 1px dashed var(--border); padding-top: 12px;">
                           "ការអប់រំ​គឺ​ជា​អំណោយ​ដ៏ល្អបំផុត​ដែល​យើង​អាច​ផ្ដល់​ដល់​មនុស្ស​ជំនាន់​ក្រោយ"
@@ -8812,13 +9014,13 @@ function renderResultMonthlyTable() {
 
   if (appData.subjects.length === 0) {
     document.getElementById('result-monthly-table').innerHTML = `
-      <div class="card"><div class="empty-state"><div class="icon">📚</div>មិនទាន់មានមុខវិជ្ជា<br><br>
+      <div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-book-open"></i></div>មិនទាន់មានមុខវិជ្ជា<br><br>
         <button class="btn btn-primary" onclick="navigate('subjects-manage')">បន្ថែមមុខវិជ្ជា</button>
       </div></div>`;
     return;
   }
   if (appData.students.length === 0) {
-    document.getElementById('result-monthly-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon">👥</div>មិនទាន់មានសិស្ស</div></div>`;
+    document.getElementById('result-monthly-table').innerHTML = `<div class="card"><div class="empty-state"><div class="icon"><i class="fas fa-users"></i></div>មិនទាន់មានសិស្ស</div></div>`;
     return;
   }
 
@@ -8951,16 +9153,16 @@ function renderResultMonthlyTable() {
     <!-- ស្ថិតិ -->
     <div class="card" style="margin-top:16px; padding:14px 20px;">
       <div style="display:flex; flex-wrap:wrap; gap:18px; font-size:0.93rem;">
-        <span>📊 <strong>ពិន្ទុ​មេគុណ​សរុប​ (Σ coef) :</strong> ${totalCoef}</span>
-        <span>👥 <strong>ចំនួន​សិស្ស​សរុប :</strong> ${totalSt} នាក់</span>
-        <span style="color:#2e7d32;">✅ <strong>ជាប់ :</strong> ${passedSt} នាក់</span>
-        <span style="color:#c62828;">❌ <strong>ធ្លាក់ :</strong> ${failedSt} នាក់</span>
-        <span style="color:#1565c0;">📈 <strong>មធ្យម​ភាគ​ថ្នាក់ :</strong> ${studentsData.filter(x => x.avg !== null).length > 0 ? avgClass.toFixed(2) : '–'}</span>
+        <span><i class="fas fa-calculator official-icon" style="color:var(--accent-dark);"></i><strong>ពិន្ទុ​មេគុណ​សរុប​ (Σ coef) :</strong> ${totalCoef}</span>
+        <span><i class="fas fa-users official-icon" style="color:var(--accent-dark);"></i><strong>ចំនួន​សិស្ស​សរុប :</strong> ${totalSt} នាក់</span>
+        <span style="color:#2e7d32;"><i class="fas fa-circle-check official-icon"></i><strong>ជាប់ :</strong> ${passedSt} នាក់</span>
+        <span style="color:#c62828;"><i class="fas fa-circle-xmark official-icon"></i><strong>ធ្លាក់ :</strong> ${failedSt} នាក់</span>
+        <span style="color:#1565c0;"><i class="fas fa-chart-line official-icon"></i><strong>មធ្យម​ភាគ​ថ្នាក់ :</strong> ${studentsData.filter(x => x.avg !== null).length > 0 ? avgClass.toFixed(2) : '–'}</span>
       </div>
     </div>
     <!-- ចំណាំ Grade -->
     <div class="card" style="margin-top:10px; padding:12px 20px; font-size:0.82rem; color:var(--text-secondary);">
-      <strong style="color:var(--text-primary);">📌 Grade ផ្អែកលើ មធ្យមភាគ (avg) :</strong>
+      <strong style="color:var(--text-primary);"><i class="fas fa-bookmark official-icon" style="color:var(--accent-dark);"></i>Grade ផ្អែកលើ មធ្យមភាគ (avg) :</strong>
       <span style="margin-left:8px;">
         <strong style="color:#1565c0;">A</strong> ≥ 45.00 &nbsp;|&nbsp;
         <strong style="color:#2e7d32;">B</strong> ≥ 40.00 &nbsp;|&nbsp;
@@ -9535,7 +9737,7 @@ function renderSubjectTally() {
     <div class="card" style="padding:14px 18px;">${subjectTallyInfoHtml()}</div>
     <div class="table-wrapper" style="margin-top:12px;">${buildSubjectTallyTableHtml(false)}</div>
     <div class="card" style="margin-top:10px;padding:12px 18px;font-size:0.82rem;color:var(--text-secondary);">
-      📌 ពិន្ទុ​ដែល​ប្រើ ៖ មធ្យមភាគ (ឆមាសទី១ + ឆមាសទី២) ÷ ២ ក្នុង​មួយ​មុខវិជ្ជា ។
+      <i class="fas fa-circle-info official-icon" style="color:var(--accent);"></i>ពិន្ទុ​ដែល​ប្រើ ៖ មធ្យមភាគ (ឆមាសទី១ + ឆមាសទី២) ÷ ២ ក្នុង​មួយ​មុខវិជ្ជា ។
       <strong>សរុបសិស្សជាប់</strong> ៖ សិស្ស​ដែល​បាន​ពិន្ទុ ≥ ៥០% នៃ​ពិន្ទុ​អតិបរមា ។ (រាប់​តែ​សិស្ស​ដែល​មាន​ពិន្ទុ​ឆមាស)
     </div>
   `;
@@ -9784,7 +9986,7 @@ function renderAnnualBulletin() {
           style="padding:9px 12px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:0.9rem;min-width:200px;background:var(--bg-secondary);color:var(--text-primary);" />
         <datalist id="ab-list">${opts}</datalist>
         <button class="btn btn-secondary" onclick="abSelectStudent()">បង្ហាញ</button>
-        ${selected ? `<button class="btn btn-success neon-runner" onclick="printAnnualBulletinDoc()">📄 ព្រីនឯកសារផ្លូវការ</button>` : ''}
+        ${selected ? `<button class="btn btn-success neon-runner" onclick="printAnnualBulletinDoc()"><i class="fas fa-file-lines official-icon"></i>ព្រីនឯកសារផ្លូវការ</button>` : ''}
       </div>
     </div>
     ${selected ? `
@@ -9794,7 +9996,7 @@ function renderAnnualBulletin() {
         ${ab_infoBottom(selected)}
       </div>
       <div class="card" style="margin-top:10px;padding:12px 18px;font-size:0.82rem;color:var(--text-secondary);">
-        📌 ពិន្ទុ​ប្រចាំ​ឆ្នាំ = (ឆមាសទី១ + ឆមាសទី២) ÷ ២ ។ ម.ពិន្ទុ​ប្រចាំ​ឆមាស = (ម.ពិន្ទុ​ខែ + ម.ពិន្ទុ​ប្រឡង) ÷ ២ ។
+        <i class="fas fa-circle-info official-icon" style="color:var(--accent);"></i>ពិន្ទុ​ប្រចាំ​ឆ្នាំ = (ឆមាសទី១ + ឆមាសទី២) ÷ ២ ។ ម.ពិន្ទុ​ប្រចាំ​ឆមាស = (ម.ពិន្ទុ​ខែ + ម.ពិន្ទុ​ប្រឡង) ÷ ២ ។
         ផ្នែក​សីលធម៌​សម្បទា/ពលកម្ម/សុខភាព ទុក​ឲ្យ​បំពេញ​ដោយ​ដៃ (ប្រព័ន្ធ​មិន​រក្សា​ទុក​ពិន្ទុ​ឫកពារ)។
       </div>` : `
       <div class="card" style="padding:40px;text-align:center;color:var(--text-secondary);">
@@ -9906,11 +10108,15 @@ function ageStats_compute() {
 
 function ageStats_tableHtml(forPrint) {
   const d = ageStats_compute();
-  const bd = `border:1px solid #000;padding:${forPrint ? '3px 6px' : '3px 3px'};color:#000;`;
-  const hbg = 'background:#fff;color:#000;font-weight:700;';
-  const num = n => `<span style="color:#c00;">${toKhmerNum2(n)}</span>`;
+  const bd = forPrint 
+    ? "border: 1px solid #000; padding: 4px 8px; color: #000; font-family:'Khmer OS Siemreap', sans-serif;" 
+    : "border: 1px solid var(--border); padding: 8px 14px; color: var(--text-primary); font-family:'Siemreap', sans-serif;";
+  const hbg = forPrint
+    ? "background: #f1f5f9; color: #000; font-weight: 700; font-family:'Moul', serif;"
+    : "background: var(--bg-primary); color: var(--text-primary); font-weight: 700; font-family:'Siemreap', sans-serif;";
+  const num = n => forPrint ? `<span style="color:#000;">${toKhmerNum2(n)}</span>` : `<span style="color:var(--accent); font-weight:600;">${toKhmerNum2(n)}</span>`;
   const blk = n => toKhmerNum2(n);
-  const rowHtml = (label, r, bold) => `<tr${bold ? ' style="font-weight:700;"' : ''}>
+  const rowHtml = (label, r, bold) => `<tr${bold ? ` style="font-weight:700; background:${forPrint ? '#f1f5f9' : 'rgba(180,83,9,0.05)'};"` : ''}>
       <td style="${bd}text-align:center;${bold ? 'font-weight:700;' : ''}">${escapeHtml(label)}</td>
       <td style="${bd}text-align:center;">${blk(r.np.t)}</td>
       <td style="${bd}text-align:center;">${num(r.np.f)}</td>
@@ -9920,14 +10126,14 @@ function ageStats_tableHtml(forPrint) {
       <td style="${bd}text-align:center;">${num(r.tot.f)}</td>
     </tr>`;
   const body = d.labels.map(l => rowHtml(l, d.rows[l], false)).join('') + rowHtml('សរុប', d.totalRow, true);
-  const fs = forPrint ? '12px' : '0.85rem';
-  const ageMin = forPrint ? 70 : 46;
-  const colMin = forPrint ? 48 : 40;
-  const table = `<table style="border-collapse:collapse;font-size:${fs};background:#fff;color:#000;margin:0 auto;font-family:'Khmer OS Content','Khmer OS Siemreap','Noto Sans Khmer',sans-serif;">
+  const fs = forPrint ? '12px' : '0.9rem';
+  const ageMin = forPrint ? 70 : 60;
+  const colMin = forPrint ? 48 : 55;
+  const table = `<table style="border-collapse:collapse;width:100%;max-width:800px;font-size:${fs};background:var(--bg-secondary);color:var(--text-primary);margin:0 auto;box-shadow:var(--shadow);border-radius:8px;overflow:hidden;">
     <thead>
       <tr>
-        <th rowspan="3" style="${bd}${hbg}text-align:center;min-width:${ageMin}px;">អាយុ<br>(ឆ្នាំ)</th>
-        <th colspan="6" style="${bd}${hbg}text-align:center;">ចំនួនសិស្ស</th>
+        <th rowspan="3" style="${bd}${hbg}text-align:center;min-width:${ageMin}px;">អាយុ (ឆ្នាំ)</th>
+        <th colspan="6" style="${bd}${hbg}text-align:center;font-weight:700;">ចំនួនសិស្ស</th>
       </tr>
       <tr>
         <th colspan="2" style="${bd}${hbg}text-align:center;">សិស្សថ្មី/ឡើងថ្នាក់</th>
@@ -9942,9 +10148,8 @@ function ageStats_tableHtml(forPrint) {
     </thead>
     <tbody>${body}</tbody>
   </table>`;
-  // នៅលើ​អេក្រង់ (មិនមែន​ព្រីន) រុំ​ក្នុង​ប្រអប់​ដែល​អាច​រំកិល​ផ្ដេក ដើម្បី​កុំ​ឱ្យ​តារាង​លើស​ចេញ​ពី card នៅ​លើ​ទូរស័ព្ទ
   if (forPrint) return table;
-  return `<div style="width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;">${table}</div>`;
+  return `<div style="width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px;">${table}</div>`;
 }
 
 // ក្ដារពណ៌សម្រាប់ក្រាប/ដ្យាក្រាម
@@ -9974,7 +10179,7 @@ function ageStats_barChartHtml(d) {
   }).join('');
   return `
     <div class="card" style="padding:18px;margin-top:10px;">
-      <h3 style="margin:0 0 14px;font-size:1rem;color:var(--text-primary);">📊 ក្រាបផ្លិត — ចំនួន​សិស្ស​តាម​អាយុ</h3>
+      <h3 style="margin:0 0 14px;font-size:1rem;color:var(--text-primary);"><i class="fas fa-chart-bar official-icon" style="color:var(--accent-dark);"></i>ក្រាបផ្លិត — ចំនួន​សិស្ស​តាម​អាយុ</h3>
       <div style="display:flex;align-items:flex-end;gap:8px;overflow-x:auto;padding-bottom:6px;">${bars}</div>
     </div>`;
 }
@@ -10025,7 +10230,7 @@ function ageStats_donutChartHtml(d) {
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;min-width:210px;flex:1;">
-        <h3 style="margin:0 0 4px;font-size:1rem;color:var(--text-primary);">🥯 ដ្យាក្រាម​ភាគរយ​សិស្ស​តាម​អាយុ</h3>
+        <h3 style="margin:0 0 4px;font-size:1rem;color:var(--text-primary);"><i class="fas fa-chart-pie official-icon" style="color:var(--accent-dark);"></i>ដ្យាក្រាម​ភាគរយ​សិស្ស​តាម​អាយុ</h3>
         ${legend.join('') || `<div style="color:var(--text-secondary);font-size:0.8rem;">គ្មាន​ទិន្នន័យ</div>`}
       </div>
     </div>`;
@@ -10039,21 +10244,21 @@ function ageStats_kpiHtml(d) {
   const np = d.totalRow.np.t || 0;
   const pct = n => total ? toKhmerNum((n / total * 100).toFixed(1)) + '%' : '—';
   const items = [
-    { label: 'សិស្សសរុប', val: toKhmerNum2(total), sub: '១០០%', color: '#3B82F6', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>' },
+    { label: 'សិស្សសរុប', val: toKhmerNum2(total), sub: '១០០%', color: 'var(--accent)', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>' },
     { label: 'សិស្សស្រី', val: toKhmerNum2(female), sub: pct(female), color: '#EC4899', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' },
-    { label: 'ថ្មី/ឡើងថ្នាក់', val: toKhmerNum2(np), sub: pct(np), color: '#10B981', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>' },
-    { label: 'ត្រួតថ្នាក់', val: toKhmerNum2(rp), sub: pct(rp), color: '#F59E0B', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>' },
+    { label: 'ថ្មី/ឡើងថ្នាក់', val: toKhmerNum2(np), sub: pct(np), color: 'var(--success)', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>' },
+    { label: 'ត្រួតថ្នាក់', val: toKhmerNum2(rp), sub: pct(rp), color: 'var(--warning)', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>' },
   ];
   return `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin-top:10px;">
       ${items.map(it => `
-        <div class="card" style="padding:16px;text-align:center;border-top:3px solid ${it.color};position:relative;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+        <div class="shell-card" style="padding:18px;text-align:center;border-top:3.5px solid ${it.color};position:relative;overflow:hidden; display:flex; flex-direction:column; align-items:center;">
           <div style="width:48px;height:48px;margin:0 auto 12px auto;border-radius:50%;background:${it.color}15;display:flex;align-items:center;justify-content:center;color:${it.color};">
             ${it.icon}
           </div>
-          <div style="font-size:1.4rem;font-weight:700;color:var(--text-primary);line-height:1.2;">${it.val}</div>
-          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;margin-top:2px;">${it.label}</div>
-          <div style="font-size:0.85rem;font-weight:700;color:${it.color};margin-top:6px;background:${it.color}10;display:inline-block;padding:2px 8px;border-radius:12px;">${it.sub}</div>
+          <div style="font-size:1.4rem;font-weight:700;color:var(--text-primary);line-height:1.2;font-family:'Moul', 'Khmer OS Muol', serif;">${it.val}</div>
+          <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:500;margin-top:4px;font-family:'Siemreap', sans-serif;">${it.label}</div>
+          <div style="font-size:0.8rem;font-weight:700;color:${it.color};margin-top:10px;background:${it.color}10;display:inline-block;padding:2px 10px;border-radius:12px;font-family:'Siemreap', sans-serif;">${it.sub}</div>
         </div>`).join('')}
     </div>`;
 }
@@ -10061,19 +10266,19 @@ function ageStats_kpiHtml(d) {
 function renderStudentAgeStats() {
   const d = ageStats_compute();
   document.getElementById('main-content').innerHTML = `
-    <div class="page-header">
-      <h2 class="page-title">ស្ថិតិសិស្សតាមអាយុ</h2>
+    <div class="page-header" style="margin-bottom: 24px; border-bottom: 1.5px solid var(--border); padding-bottom: 14px;">
+      <h2 class="page-title" style="font-family: 'Moul', 'Khmer OS Muol', serif; color: var(--accent); font-size: 1.6rem; margin: 0;">ស្ថិតិសិស្សតាមអាយុ</h2>
     </div>
-    ${printHeader(`ស្ថិតិសិស្សតាមអាយុ — ថ្នាក់ទី ${appData.settings.className}`, `ឆ្នាំសិក្សា ${appData.settings.schoolYear}`)}
+    ${printHeader(`ស្ថិតិសិស្សតាមអាយុ — ថ្នាក់ទី ${appData.settings.className}`, `ឆ្នាំសិក្សា ${toKhmerNum(appData.settings.schoolYear)}`)}
     ${ageStats_kpiHtml(d)}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;">
-      <div class="card" style="padding:18px;margin-top:10px;height:340px;position:relative;"><canvas id="ageStatsBarChart"></canvas></div>
-      <div class="card" style="padding:18px;margin-top:10px;height:340px;position:relative;"><canvas id="ageStatsDonutChart"></canvas></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px;">
+      <div class="shell-card" style="padding:18px;height:340px;position:relative;"><canvas id="ageStatsBarChart"></canvas></div>
+      <div class="shell-card" style="padding:18px;height:340px;position:relative;"><canvas id="ageStatsDonutChart"></canvas></div>
     </div>
-    <div class="card" style="margin-top:10px;padding:18px;display:flex;justify-content:center;">${ageStats_tableHtml(false)}</div>
-    <div class="card" style="margin-top:10px;padding:12px 18px;font-size:0.82rem;color:var(--text-secondary);">
-      📌 អាយុ = ${toKhmerNum(d.ref)} (ឆ្នាំ​ចាប់ផ្ដើម​នៃ​ឆ្នាំ​សិក្សា) − ឆ្នាំ​កំណើត​សិស្ស ។
-      ${d.noDob > 0 ? `<strong style="color:#c62828;">⚠️ មាន​សិស្ស ${toKhmerNum2(d.noDob)} នាក់​គ្មាន​ថ្ងៃ​កំណើត</strong> — មិន​បាន​រាប់​ក្នុង​តារាង (សូម​បំពេញ​ថ្ងៃ​កំណើត​ក្នុង​បញ្ជី​សិស្ស)។ ` : ''}
+    <div class="shell-card" style="margin-top:16px;padding:24px;display:flex;justify-content:center;">${ageStats_tableHtml(false)}</div>
+    <div class="shell-card" style="margin-top:16px;padding:16px 20px;font-size:0.85rem;color:var(--text-secondary);border-left:4px solid var(--accent);line-height:1.6;font-family:'Siemreap',sans-serif;">
+      <i class="fas fa-circle-info official-icon" style="color:var(--accent);"></i>អាយុ = ${toKhmerNum(d.ref)} (ឆ្នាំ​ចាប់ផ្ដើម​នៃ​ឆ្នាំ​សិក្សា) − ឆ្នាំ​កំណើត​សិស្ស ។<br>
+      ${d.noDob > 0 ? `<strong style="color:var(--danger);"><i class="fas fa-triangle-exclamation official-icon"></i>មាន​សិស្ស ${toKhmerNum2(d.noDob)} នាក់​គ្មាន​ថ្ងៃ​កំណើត</strong> — មិន​បាន​រាប់​ក្នុង​តារាង (សូម​បំពេញ​ថ្ងៃ​កំណើត​ក្នុង​បញ្ជី​សិស្ស)។<br> ` : ''}
       ជួរ <strong>សិស្សត្រួតថ្នាក់</strong> ៖ បច្ចុប្បន្ន​បញ្ជី​សិស្ស​មិន​មាន​សញ្ញា​សម្គាល់​សិស្ស​ត្រួត​ថ្នាក់​ទេ ដូច្នេះ​សិស្ស​ទាំងអស់​ស្ថិត​ក្នុង "ថ្មី/ឡើងថ្នាក់"។
     </div>
   `;
@@ -10398,9 +10603,9 @@ function scRenderList() {
   if (!cont) return;
   const list = scFilteredStudents();
   if (appData.students.length === 0) {
-    cont.innerHTML = `<div class="sc-empty">⚠️ មិន​ទាន់​មាន​សិស្ស — សូម​បញ្ចូល​នៅ "បញ្ជីសិស្ស" ជា​មុន​សិន។</div>`;
+    cont.innerHTML = `<div class="sc-empty"><i class="fas fa-triangle-exclamation official-icon" style="color:var(--warning);"></i>មិន​ទាន់​មាន​សិស្ស — សូម​បញ្ចូល​នៅ "បញ្ជីសិស្ស" ជា​មុន​សិន។</div>`;
   } else if (list.length === 0) {
-    cont.innerHTML = `<div class="sc-empty">🔍 រក​មិន​ឃើញ​សិស្ស​ត្រូវ​នឹង​ការ​ស្វែងរក។</div>`;
+    cont.innerHTML = `<div class="sc-empty"><i class="fas fa-magnifying-glass official-icon"></i>រក​មិន​ឃើញ​សិស្ស​ត្រូវ​នឹង​ការ​ស្វែងរក។</div>`;
   } else {
     cont.innerHTML = list.map(s => {
       const sel = _scSelected.has(s.id);
@@ -10451,7 +10656,7 @@ function scUpdateBar() {
   const pages = Math.ceil(n / 9);
   el.innerHTML = n === 0
     ? `មិន​ទាន់​ជ្រើស​សិស្ស​ណា​ទេ — ធីក​ប្រអប់​ដើម្បី​ជ្រើស (សិស្ស​សរុប ${toKhmerNum2(appData.students.length)} នាក់)។`
-    : `✅ បាន​ជ្រើស <strong>${toKhmerNum2(n)}</strong> / ${toKhmerNum2(appData.students.length)} នាក់ — ព្រីន​បាន <strong>${toKhmerNum2(pages)}</strong> សន្លឹក A4 (៩ កាត/សន្លឹក)។`;
+    : `<i class="fas fa-circle-check official-icon" style="color:var(--success);"></i>បាន​ជ្រើស <strong>${toKhmerNum2(n)}</strong> / ${toKhmerNum2(appData.students.length)} នាក់ — ព្រីន​បាន <strong>${toKhmerNum2(pages)}</strong> សន្លឹក A4 (៩ កាត/សន្លឹក)។`;
 }
 
 // ព្រីន​ឯកសារ A4 — ៩ កាត​ក្នុង​មួយ​សន្លឹក (តែ​សិស្ស​ដែល​បាន​ជ្រើស)
@@ -10507,10 +10712,10 @@ function togglePasswordVisibility(id, btn) {
   const input = document.getElementById(id);
   if (input.type === 'password') {
     input.type = 'text';
-    btn.textContent = '🙈';
+    btn.innerHTML = '<i class="fas fa-eye-slash"></i>';
   } else {
     input.type = 'password';
-    btn.textContent = '👁️';
+    btn.innerHTML = '<i class="fas fa-eye"></i>';
   }
 }
 
@@ -10522,7 +10727,7 @@ async function renderUsersManagement() {
   container.innerHTML = `
     <div class="page-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
       <h2 class="page-title" style="margin:0;">គ្រប់គ្រងគណនី</h2>
-      <button class="btn btn-primary" onclick="openCreateUserModal()">➕ បង្កើតគណនីថ្មី</button>
+      <button class="btn btn-primary" onclick="openCreateUserModal()"><i class="fas fa-user-plus official-icon"></i>បង្កើតគណនីថ្មី</button>
     </div>
     <div style="padding: 20px; background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
       <div id="users-loading">កំពុងទាញយកទិន្នន័យ...</div>
@@ -10625,7 +10830,7 @@ function openCreateUserModal() {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">បង្កើតគណនីថ្មី</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="form-group" style="margin-bottom: 12px;">
       <label>ឈ្មោះគណនី (Username) *</label>
@@ -10635,7 +10840,7 @@ function openCreateUserModal() {
       <label>ពាក្យសម្ងាត់ (Password) *</label>
       <div class="password-wrapper">
         <input type="password" id="create-user-password" placeholder="បញ្ចូលពាក្យសម្ងាត់">
-        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('create-user-password', this)">👁️</button>
+        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('create-user-password', this)"><i class="fas fa-eye"></i></button>
       </div>
     </div>
     <div class="form-group" style="margin-bottom: 12px;">
@@ -10718,7 +10923,7 @@ function openEditUserModal(targetId, targetUsername, currentName, currentRole) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">កែប្រែគណនី</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="form-group" style="margin-bottom: 12px;">
       <label>ឈ្មោះគណនី: <strong>${escapeHtml(targetUsername)}</strong></label>
@@ -10798,7 +11003,7 @@ function promptResetPassword(targetId, targetUsername) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">Reset Password</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="form-group" style="margin-bottom: 15px;">
       <label>គណនី: <strong>${escapeHtml(targetUsername)}</strong></label>
@@ -10807,7 +11012,7 @@ function promptResetPassword(targetId, targetUsername) {
       <label>ពាក្យសម្ងាត់ថ្មី *</label>
       <div class="password-wrapper">
         <input type="password" id="reset-new-password" placeholder="បញ្ចូលពាក្យសម្ងាត់ថ្មី">
-        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('reset-new-password', this)">👁️</button>
+        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('reset-new-password', this)"><i class="fas fa-eye"></i></button>
       </div>
     </div>
     <div class="modal-footer">
@@ -10907,9 +11112,9 @@ async function renderMonitorManagement() {
 
   container.innerHTML = `
     <div class="page-header">
-      <h2 class="page-title">👥 គណនីប្រធានថ្នាក់</h2>
+      <h2 class="page-title"><i class="fas fa-user-tie official-icon" style="color:var(--accent);"></i>គណនីប្រធានថ្នាក់</h2>
       <div class="page-actions">
-        <button class="btn btn-primary" onclick="openCreateMonitorModal()">➕ បង្កើតគណនីថ្មី</button>
+        <button class="btn btn-primary" onclick="openCreateMonitorModal()"><i class="fas fa-user-plus official-icon"></i>បង្កើតគណនីថ្មី</button>
       </div>
     </div>
     <div class="card" style="margin:0;">
@@ -10995,7 +11200,7 @@ function openCreateMonitorModal() {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">បង្កើតគណនីប្រធានថ្នាក់</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="form-group" style="margin-bottom:12px;">
       <label>ឈ្មោះប្រធានថ្នាក់</label>
@@ -11009,7 +11214,7 @@ function openCreateMonitorModal() {
       <label>ពាក្យសម្ងាត់ *</label>
       <div class="password-wrapper">
         <input type="password" id="cm-password" placeholder="យ៉ាងតិច ៤ តួ" autocomplete="new-password">
-        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('cm-password', this)">👁️</button>
+        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('cm-password', this)"><i class="fas fa-eye"></i></button>
       </div>
     </div>
     <div class="modal-footer">
@@ -11078,7 +11283,7 @@ function promptResetMonitorPassword(targetId, targetUsername) {
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">ប្តូរពាក្យសម្ងាត់</h2>
-      <button class="close-btn" onclick="closeModal()">✕</button>
+      <button class="close-btn" onclick="closeModal()" aria-label="បិទ"><i class="fas fa-xmark"></i></button>
     </div>
     <div class="form-group" style="margin-bottom:15px;">
       <label>គណនី: <strong>${escapeHtml(targetUsername)}</strong></label>
@@ -11087,7 +11292,7 @@ function promptResetMonitorPassword(targetId, targetUsername) {
       <label>ពាក្យសម្ងាត់ថ្មី *</label>
       <div class="password-wrapper">
         <input type="password" id="rm-new-password" placeholder="យ៉ាងតិច ៤ តួ" autocomplete="new-password">
-        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('rm-new-password', this)">👁️</button>
+        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('rm-new-password', this)"><i class="fas fa-eye"></i></button>
       </div>
     </div>
     <div class="modal-footer">

@@ -9,7 +9,14 @@ use App\Core\Database;
 
 class LicenseGuard implements Middleware
 {
-    private array $blacklistedDomains = [];
+    private array $blacklistedDomains = [
+        'youtube.com',
+        'youtu.be',
+        'facebook.com',
+        'tiktok.com',
+        'vimeo.com',
+        'soundcloud.com'
+    ];
 
     public function handle(Request $request, Response $response, callable $next)
     {

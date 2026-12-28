@@ -1,0 +1,1279 @@
+/* ============================================================================
+   SMS-Attendance — Smart QR Attendance, GPS Geofencing, MoEYS Reports,
+   Attendance-to-Score Linkage & RBAC Permission Controller Frontend Module
+   ============================================================================ */
+
+(function () {
+  'use strict';
+
+  // Ensure new default settings structures always exist on appData
+  function ensureSmsDefaults() {
+    if (typeof appData === 'undefined' || !appData) return;
+    if (!appData.settings) appData.settings = {};
+    if (!appData.settings.appTitle || appData.settings.appTitle === 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន') {
+      appData.settings.appTitle = 'SMS-Attendance';
+    }
+    if (!appData.settings.geofence) {
+      appData.settings.geofence = {
+        enabled: true,
+        lat: 11.5564,
+        lng: 104.9282,
+        radiusMeters: 150,
+        campusLabel: 'បរិវេណសាលារៀន',
+      };
+    }
+    if (!appData.settings.attendanceSchedule) {
+      appData.settings.attendanceSchedule = {
+        morningStart: '07:00',
+        morningEnd: '11:00',
+        afternoonStart: '13:00',
+        afternoonEnd: '17:00',
+        graceMinutes: 15,
+        earlyLeaveMinutes: 15,
+      };
+    }
+    if (!appData.settings.scorePolicy) {
+      appData.settings.scorePolicy = {
+        enabled: true,
+        fullAttendanceBonus: 1.0,
+        absentDeduction: 1.0,
+        permissionDeduction: 0.25,
+        lateDeduction: 0.25,
+        earlyLeaveDeduction: 0.25,
+      };
+    }
+    if (!Array.isArray(appData.qrLogs)) {
+      appData.qrLogs = [];
+    }
+  }
+
+  // Deterministic anti-forgery QR payload for a student
+  function buildStudentQrPayload(st) {
+    const code = String(st.studentId || st.id || '').trim();
+    let h = 2166136261;
+    const raw = code + '|SMS_ATT_2026';
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const sig = (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
+    return `SMS-ATT|v1|${code}|${sig}`;
+  }
+
+  function buildStudentQrImageUrl(st, size = 140) {
+    const payload = buildStudentQrPayload(st);
+    return `/api/qr/svg?data=${encodeURIComponent(payload)}`;
+  }
+
+  // Haversine GPS distance in meters
+  function smsHaversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) * 10) / 10;
+  }
+
+  // Audio feedback beep (Web Audio API — zero external assets)
+  function playScanBeep(ok = true) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? 'sine' : 'sawtooth';
+      osc.frequency.value = ok ? 880 : 240;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (ok ? 0.14 : 0.28));
+    } catch (e) {}
+  }
+
+  // Status badge metadata
+  const QR_STATUS_META = {
+    present: { label: 'មកទាន់ម៉ោង (Present)', bg: '#ECFDF5', color: '#047857', border: '#A7F3D0', icon: 'fa-circle-check' },
+    late: { label: 'ចូលក្រោយម៉ោង (Late)', bg: '#FFFBEB', color: '#B45309', border: '#FDE68A', icon: 'fa-clock' },
+    checkout: { label: 'ចេញពីរៀនត្រឹមត្រូវ (Check-Out)', bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE', icon: 'fa-right-from-bracket' },
+    early_leave: { label: 'ចេញមុនម៉ោងកំណត់ (Early Leave)', bg: '#FEF2F2', color: '#B91C1C', border: '#FECACA', icon: 'fa-person-running' },
+    permission: { label: 'សុំច្បាប់ (Permission)', bg: '#F0F9FF', color: '#0369A1', border: '#BAE6FD', icon: 'fa-file-signature' },
+    absent: { label: 'អវត្តមានគ្មានច្បាប់ (Absent)', bg: '#FEF2F2', color: '#B91C1C', border: '#FECACA', icon: 'fa-user-xmark' },
+  };
+
+  function statusBadgeHtml(st) {
+    const m = QR_STATUS_META[st] || QR_STATUS_META.present;
+    return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;background:${m.bg};color:${m.color};border:1px solid ${m.border};"><i class="fas ${m.icon}"></i>${m.label}</span>`;
+  }
+
+  // ============================================================================
+  // 1. UPGRADE PRINTABLE STUDENT ID CARDS WITH EMBEDDED SCANNABLE QR CODE
+  // ============================================================================
+  if (typeof window.studentCardHtml === 'function') {
+    const _origStudentCardHtml = window.studentCardHtml;
+    window.studentCardHtml = function (st) {
+      let html = _origStudentCardHtml(st);
+      const qrUrl = buildStudentQrImageUrl(st, 140);
+      const qrBox = `
+        <div style="flex:0 0 auto;width:17.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:0.3mm solid #1565c0;border-radius:1.1mm;padding:0.8mm;box-shadow:0 0.2mm 0.8mm rgba(15,23,42,0.08);">
+          <img src="${qrUrl}" alt="QR" style="width:15.2mm;height:15.2mm;display:block;object-fit:contain;">
+          <div style="font-size:4.2pt;color:#0d47a1;font-weight:700;letter-spacing:0.2pt;margin-top:0.35mm;line-height:1;">SMS-ATT QR</div>
+        </div>`;
+      // Wrap .sc-info and the QR box side-by-side so photo, signature, and QR all fit cleanly inside 63x88mm
+      html = html.replace(
+        '<div class="sc-info">',
+        '<div style="display:flex;gap:1.4mm;align-items:flex-start;justify-content:space-between;margin-bottom:0.8mm;"><div class="sc-info" style="flex:1;min-width:0;font-size:6.2pt;line-height:1.58;">'
+      );
+      html = html.replace(
+        '<div class="sc-bottom">',
+        `${qrBox}</div>\n      <div class="sc-bottom">`
+      );
+      return html;
+    };
+  }
+
+  // ============================================================================
+  // 2. ATTENDANCE AGGREGATION & MOEYS SCORE LINKAGE ENGINE
+  // ============================================================================
+  function getDateRangeForPeriod(periodType, periodValue) {
+    const now = new Date();
+    const yr = now.getFullYear();
+    if (periodType === 'month') {
+      // periodValue = "YYYY-MM"
+      const ym = periodValue || `${yr}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      return { start: `${ym}-01`, end: `${ym}-31`, label: `ខែ ${ym}` };
+    }
+    if (periodType === 'quarter') {
+      // periodValue = "YYYY-Q1" .. "YYYY-Q4"
+      const m = String(periodValue || `${yr}-Q1`).match(/^(\d{4})-Q([1-4])$/);
+      const y = m ? parseInt(m[1], 10) : yr;
+      const q = m ? parseInt(m[2], 10) : 1;
+      const startM = (q - 1) * 3 + 1;
+      const endM = startM + 2;
+      return {
+        start: `${y}-${String(startM).padStart(2, '0')}-01`,
+        end: `${y}-${String(endM).padStart(2, '0')}-31`,
+        label: `ត្រីមាសទី ${toKhmerNum(q)} ឆ្នាំ ${toKhmerNum(y)}`,
+      };
+    }
+    if (periodType === 'semester') {
+      const s = appData.settings || {};
+      const semDef = typeof defaultSemesterMonths === 'function' ? defaultSemesterMonths(s.schoolYear) : {};
+      if (periodValue === 'sem2') {
+        const s2a = s.sem2Start || semDef.sem2Start || `${yr}-03`;
+        const s2b = s.sem2End || semDef.sem2End || `${yr}-07`;
+        return { start: `${s2a}-01`, end: `${s2b}-31`, label: `ឆមាសទី ២ (${s2a} ដល់ ${s2b})` };
+      }
+      const s1a = s.sem1Start || semDef.sem1Start || `${yr - 1}-10`;
+      const s1b = s.sem1End || semDef.sem1End || `${yr}-02`;
+      return { start: `${s1a}-01`, end: `${s1b}-31`, label: `ឆមាសទី ១ (${s1a} ដល់ ${s1b})` };
+    }
+    // yearly
+    const yStr = periodValue || String(yr);
+    return { start: `${yStr}-01-01`, end: `${yStr}-12-31`, label: `ប្រចាំឆ្នាំ ${toKhmerNum(yStr)}` };
+  }
+
+  function computeStudentAttendanceStats(studentId, startDate, endDate, qrLogsList) {
+    let present = 0, late = 0, earlyLeave = 0, permission = 0, absent = 0;
+
+    // 1. Aggregate manual daily attendance records
+    const att = (appData && appData.attendance) || {};
+    Object.keys(att).forEach(d => {
+      if (startDate && d < startDate) return;
+      if (endDate && d > endDate) return;
+      const dayObj = att[d] || {};
+      ['morning', 'afternoon'].forEach(sess => {
+        const st = (dayObj[sess] || {})[studentId];
+        if (st === 'absent') absent++;
+        else if (st === 'permission') permission++;
+        else if (st === 'late') late++;
+        else if (st === 'early_leave') earlyLeave++;
+        else if (st === 'present') present++;
+      });
+    });
+
+    // 2. Aggregate QR scan logs (check-in / late / early_leave)
+    const logs = Array.isArray(qrLogsList) ? qrLogsList : (appData.qrLogs || []);
+    logs.forEach(l => {
+      if (String(l.studentId) !== String(studentId)) return;
+      if (startDate && l.date < startDate) return;
+      if (endDate && l.date > endDate) return;
+      if (l.status === 'present') present++;
+      else if (l.status === 'late') late++;
+      else if (l.status === 'early_leave') earlyLeave++;
+    });
+
+    const totalEvents = present + late + earlyLeave + permission + absent;
+    const attended = present + late;
+    const rate = totalEvents > 0 ? Math.round((attended / totalEvents) * 1000) / 10 : 100;
+
+    // 3. Calculate MoEYS Attendance-to-Score Adjustment
+    ensureSmsDefaults();
+    const p = appData.settings.scorePolicy;
+    let adjustment = 0;
+    if (p.enabled) {
+      const deduct =
+        absent * parseFloat(p.absentDeduction || 0) +
+        permission * parseFloat(p.permissionDeduction || 0) +
+        late * parseFloat(p.lateDeduction || 0) +
+        earlyLeave * parseFloat(p.earlyLeaveDeduction || 0);
+      if (absent === 0 && late === 0 && earlyLeave === 0 && permission === 0) {
+        adjustment = parseFloat(p.fullAttendanceBonus || 0);
+      } else {
+        adjustment = -deduct;
+      }
+      adjustment = Math.round(adjustment * 100) / 100;
+    }
+
+    return { present, late, earlyLeave, permission, absent, totalEvents, rate, adjustment };
+  }
+
+  // Expose helper globally for cross-module linkage
+  window.smsComputeAttendanceStats = computeStudentAttendanceStats;
+  window.smsBuildStudentQrPayload = buildStudentQrPayload;
+
+  // ============================================================================
+  // 3. SMART QR ATTENDANCE SCANNER + GPS GEOFENCING PAGE (`attendance-qr`)
+  // ============================================================================
+  let _qrScannerInstance = null;
+  let _currentGps = { lat: null, lng: null, accuracy: null, error: null, simulatedOut: false };
+  let _lastScanMap = {};
+  let _serverQrLogsCache = [];
+
+  function stopQrCameraIfRunning() {
+    if (_qrScannerInstance) {
+      try {
+        _qrScannerInstance.stop().catch(() => {});
+        _qrScannerInstance.clear();
+      } catch (e) {}
+      _qrScannerInstance = null;
+    }
+  }
+
+  async function fetchServerQrLogs(datePrefix = '') {
+    const auth = typeof getAuth === 'function' ? getAuth() : null;
+    if (!auth) return appData.qrLogs || [];
+    try {
+      const res = await fetch('/api/qr/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: auth.username,
+          passwordHash: auth.passwordHash,
+          targetClassUsername: localStorage.getItem('target_class_username') || '',
+          datePrefix,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        _serverQrLogsCache = data.logs || [];
+        return _serverQrLogsCache;
+      }
+    } catch (e) {}
+    return appData.qrLogs || [];
+  }
+
+  function updateGpsStatusBanner() {
+    ensureSmsDefaults();
+    const banner = document.getElementById('qr-gps-banner');
+    if (!banner) return;
+    const geo = appData.settings.geofence;
+    if (!geo.enabled) {
+      banner.style.background = '#EFF6FF';
+      banner.style.borderColor = '#BFDBFE';
+      banner.style.color = '#1E3A8A';
+      banner.innerHTML = `<i class="fas fa-location-dot official-icon"></i><strong>GPS Geofencing ត្រូវបានបិទបណ្ដោះអាសន្ន</strong> — អាចស្កេនបានគ្រប់ទីកន្លែង (សូមបើកដើម្បីការពារការលួចស្កេនពីផ្ទះ)`;
+      return;
+    }
+    if (_currentGps.lat === null || _currentGps.lng === null) {
+      banner.style.background = '#FFFBEB';
+      banner.style.borderColor = '#FDE68A';
+      banner.style.color = '#92400E';
+      banner.innerHTML = `<i class="fas fa-satellite-dish official-icon"></i><strong>កំពុងរង់ចាំទីតាំង GPS...</strong> ${_currentGps.error ? `(${escapeHtml(_currentGps.error)})` : ''} <button type="button" class="btn btn-secondary btn-sm" style="margin-left:8px;padding:3px 10px;" onclick="window.smsRefreshGps()"><i class="fas fa-crosshairs official-icon"></i>ចាប់ GPS ម្ដងទៀត</button>`;
+      return;
+    }
+    const dist = smsHaversineMeters(_currentGps.lat, _currentGps.lng, parseFloat(geo.lat), parseFloat(geo.lng));
+    const inside = dist <= parseFloat(geo.radiusMeters || 150);
+    if (inside) {
+      banner.style.background = '#ECFDF5';
+      banner.style.borderColor = '#A7F3D0';
+      banner.style.color = '#065F46';
+      banner.innerHTML = `<i class="fas fa-shield-halved official-icon"></i><strong>ស្ថិតក្នុងបរិវេណសាលា — អនុញ្ញាតស្កេន!</strong> ចម្ងាយពីសាលា៖ <strong>${dist} ម៉ែត្រ</strong> / រង្វង់កំណត់ ${geo.radiusMeters}m (${_currentGps.lat.toFixed(5)}, ${_currentGps.lng.toFixed(5)})`;
+    } else {
+      banner.style.background = '#FEF2F2';
+      banner.style.borderColor = '#FECACA';
+      banner.style.color = '#991B1B';
+      banner.innerHTML = `<i class="fas fa-ban official-icon"></i><strong>ហាមឃាត់ការស្កេនក្រៅបរិវេណសាលា!</strong> អ្នកនៅចម្ងាយ <strong>${dist} ម៉ែត្រ</strong> លើសរង្វង់អនុញ្ញាត (${geo.radiusMeters}m) — ប្រព័ន្ធការពារលួចស្កេនពីផ្ទះកំពុងដំណើរការ!`;
+    }
+  }
+
+  window.smsRefreshGps = function (setAsSchool = false) {
+    ensureSmsDefaults();
+    _currentGps.simulatedOut = false;
+    if (!navigator.geolocation) {
+      _currentGps.error = 'Browser មិនគាំទ្រ Geolocation';
+      updateGpsStatusBanner();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        _currentGps.lat = pos.coords.latitude;
+        _currentGps.lng = pos.coords.longitude;
+        _currentGps.accuracy = Math.round(pos.coords.accuracy || 0);
+        _currentGps.error = null;
+        if (setAsSchool) {
+          appData.settings.geofence.lat = Number(_currentGps.lat.toFixed(6));
+          appData.settings.geofence.lng = Number(_currentGps.lng.toFixed(6));
+          const latEl = document.getElementById('geo-lat');
+          const lngEl = document.getElementById('geo-lng');
+          if (latEl) latEl.value = appData.settings.geofence.lat;
+          if (lngEl) lngEl.value = appData.settings.geofence.lng;
+          saveData();
+          showToast('បានកំណត់ទីតាំង GPS បច្ចុប្បន្នជាទីតាំងសាលារៀនរួចរាល់!');
+        }
+        updateGpsStatusBanner();
+      },
+      err => {
+        // On desktop localhost without GPS hardware, fallback gracefully when explicitly setting school location
+        _currentGps.error = err.message || 'មិនអាចចាប់ GPS បាន';
+        if (setAsSchool) {
+          _currentGps.lat = parseFloat(appData.settings.geofence.lat || 11.5564);
+          _currentGps.lng = parseFloat(appData.settings.geofence.lng || 104.9282);
+          showToast('ប្រើទីតាំងកូអរដោនេសាលាដែលបានកំណត់ស្រាប់ (Desktop Mode)');
+        }
+        updateGpsStatusBanner();
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+  };
+
+  window.smsSimulateInSchoolGps = function () {
+    ensureSmsDefaults();
+    const g = appData.settings.geofence;
+    _currentGps = { lat: parseFloat(g.lat) + 0.0001, lng: parseFloat(g.lng) + 0.0001, accuracy: 12, error: null, simulatedOut: false };
+    updateGpsStatusBanner();
+    showToast('បានកំណត់ទីតាំងសាកល្បងក្នុងរង្វង់សាលា (~15m)');
+  };
+
+  window.smsSimulateOutOfSchoolGps = function () {
+    ensureSmsDefaults();
+    const g = appData.settings.geofence;
+    _currentGps = { lat: parseFloat(g.lat) + 0.015, lng: parseFloat(g.lng) + 0.015, accuracy: 20, error: null, simulatedOut: true };
+    updateGpsStatusBanner();
+    showToast('បានសាកល្បងទីតាំងក្រៅរង្វង់សាលា (~2.3km) — សាកល្បងស្កេនដើម្បីមើលការទប់ស្កាត់!', true);
+  };
+
+  window.smsSaveGeofenceAndSchedule = function () {
+    ensureSmsDefaults();
+    appData.settings.geofence = {
+      enabled: !!document.getElementById('geo-enabled')?.checked,
+      lat: parseFloat(document.getElementById('geo-lat')?.value) || 11.5564,
+      lng: parseFloat(document.getElementById('geo-lng')?.value) || 104.9282,
+      radiusMeters: Math.max(20, parseInt(document.getElementById('geo-radius')?.value || '150', 10)),
+      campusLabel: (document.getElementById('geo-label')?.value || 'បរិវេណសាលារៀន').trim(),
+    };
+    appData.settings.attendanceSchedule = {
+      morningStart: document.getElementById('sch-m-start')?.value || '07:00',
+      morningEnd: document.getElementById('sch-m-end')?.value || '11:00',
+      afternoonStart: document.getElementById('sch-a-start')?.value || '13:00',
+      afternoonEnd: document.getElementById('sch-a-end')?.value || '17:00',
+      graceMinutes: parseInt(document.getElementById('sch-grace')?.value || '15', 10),
+      earlyLeaveMinutes: parseInt(document.getElementById('sch-early')?.value || '15', 10),
+    };
+    saveData();
+    updateGpsStatusBanner();
+    showToast('បានរក្សាទុកការកំណត់ GPS Geofencing និងម៉ោងសិក្សាដោយជោគជ័យ!');
+  };
+
+  window.smsStartQrCamera = function () {
+    const readerEl = document.getElementById('qr-camera-reader');
+    if (!readerEl) return;
+    if (typeof Html5Qrcode === 'undefined') {
+      showToast('កំពុងផ្ទុកបណ្ណាល័យ Camera QR — សូមប្រើប្រអប់បញ្ចូលកូដ QR ខាងក្រោមជាជំនួស!', true);
+      return;
+    }
+    stopQrCameraIfRunning();
+    _qrScannerInstance = new Html5Qrcode('qr-camera-reader');
+    _qrScannerInstance
+      .start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        decodedText => {
+          const now = Date.now();
+          if (_lastScanMap[decodedText] && now - _lastScanMap[decodedText] < 4500) return;
+          _lastScanMap[decodedText] = now;
+          window.smsSubmitQrScan(decodedText, 'qr');
+        },
+        () => {}
+      )
+      .then(() => {
+        const stEl = document.getElementById('qr-cam-status');
+        if (stEl) stEl.innerHTML = '<i class="fas fa-video official-icon" style="color:var(--success);"></i>កាមេរ៉ាកំពុងដំណើរការ — សូមដាក់កាត QR សិស្សនៅមុខកាមេរ៉ា';
+      })
+      .catch(err => {
+        const stEl = document.getElementById('qr-cam-status');
+        if (stEl) stEl.innerHTML = `<i class="fas fa-video-slash official-icon" style="color:var(--danger);"></i>មិនអាចបើកកាមេរ៉ាបានទេ (${escapeHtml(err.message || err)}) — អាចប្រើឧបករណ៍ USB QR Scanner ឬវាយអត្តលេខសិស្សខាងក្រោម`;
+      });
+  };
+
+  window.smsStopQrCamera = function () {
+    stopQrCameraIfRunning();
+    const stEl = document.getElementById('qr-cam-status');
+    if (stEl) stEl.innerHTML = '<i class="fas fa-video-slash official-icon"></i>កាមេរ៉ាត្រូវបានបិទ';
+  };
+
+  window.smsSubmitQrScan = async function (payloadOverride, method = 'qr') {
+    ensureSmsDefaults();
+    const inputEl = document.getElementById('qr-manual-input');
+    const qrPayload = String(payloadOverride !== undefined ? payloadOverride : (inputEl ? inputEl.value : '')).trim();
+    if (!qrPayload) {
+      showToast('សូមស្កេនកាត QR ឬបញ្ចូលអត្តលេខសិស្សជាមុនសិន', true);
+      return;
+    }
+    const actionType = document.getElementById('qr-action-mode')?.value || 'auto';
+    const sessionKey = document.getElementById('qr-session-mode')?.value || 'auto';
+    const auth = typeof getAuth === 'function' ? getAuth() : null;
+    if (!auth) return;
+
+    // Make sure latest geofence settings are saved to server before server verification
+    await saveData();
+
+    const resultBox = document.getElementById('qr-scan-result-card');
+    try {
+      const res = await fetch('/api/qr/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: auth.username,
+          passwordHash: auth.passwordHash,
+          targetClassUsername: localStorage.getItem('target_class_username') || '',
+          qrPayload,
+          actionType,
+          sessionKey,
+          scanMethod: method,
+          gpsLat: _currentGps.lat,
+          gpsLng: _currentGps.lng,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        playScanBeep(false);
+        if (resultBox) {
+          resultBox.innerHTML = `
+            <div style="padding:18px;border-radius:12px;background:#FEF2F2;border:1.5px solid #FECACA;color:#991B1B;">
+              <div style="font-weight:700;font-size:1rem;margin-bottom:6px;"><i class="fas fa-ban official-icon"></i>${data.blockedByGeofence ? 'ការស្កេនត្រូវបានទប់ស្កាត់ដោយ GPS Geofencing!' : 'ការស្កេនបរាជ័យ'}</div>
+              <div style="font-size:0.88rem;">${escapeHtml(data.error || 'មានបញ្ហាក្នុងការស្កេន')}</div>
+              ${data.distanceMeters != null ? `<div style="margin-top:8px;font-size:0.82rem;opacity:0.9;"><i class="fas fa-ruler official-icon"></i>ចម្ងាយជាក់ស្ដែង៖ <strong>${data.distanceMeters}m</strong> (រង្វង់អនុញ្ញាត៖ ${data.allowedRadiusMeters}m) · កំណត់ត្រាត្រូវបានរក្សាទុកក្នុង Audit Log</div>` : ''}
+            </div>`;
+        }
+        showToast(data.error || 'ការស្កេនបរាជ័យ', true);
+        return;
+      }
+
+      playScanBeep(true);
+      if (inputEl && payloadOverride === undefined) inputEl.value = '';
+
+      // Sync to local appData.qrLogs & appData.attendance
+      appData.qrLogs.unshift(data.log);
+      if (appData.qrLogs.length > 1000) appData.qrLogs = appData.qrLogs.slice(0, 1000);
+      if (!appData.attendance) appData.attendance = {};
+      if (!appData.attendance[data.log.date]) appData.attendance[data.log.date] = { morning: {}, afternoon: {} };
+      if (!appData.attendance[data.log.date][data.log.sessionKey]) appData.attendance[data.log.date][data.log.sessionKey] = {};
+      if (data.log.status === 'present' || data.log.status === 'late' || data.log.status === 'early_leave') {
+        appData.attendance[data.log.date][data.log.sessionKey][data.log.studentId] = data.log.status;
+      }
+      saveData();
+
+      // Render Full Student Information Card on Scan!
+      const st = data.student;
+      const log = data.log;
+      const monthPrefix = log.date.slice(0, 7);
+      const stStats = computeStudentAttendanceStats(st.id, `${monthPrefix}-01`, `${monthPrefix}-31`, appData.qrLogs);
+      const photoHtml = st.photo
+        ? `<img src="${st.photo}" alt="Photo" style="width:92px;height:114px;object-fit:cover;border-radius:10px;border:2px solid var(--accent);">`
+        : `<div style="width:92px;height:114px;border-radius:10px;background:var(--accent-light);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:700;border:2px solid var(--accent);">${escapeHtml((st.nameKh || '?')[0])}</div>`;
+      const adjColor = stStats.adjustment >= 0 ? 'var(--success)' : 'var(--danger)';
+      const adjText = stStats.adjustment >= 0 ? `+${stStats.adjustment}` : `${stStats.adjustment}`;
+
+      if (resultBox) {
+        resultBox.innerHTML = `
+          <div style="padding:18px;border-radius:12px;background:#FFFFFF;border:1.5px solid #A7F3D0;box-shadow:0 4px 16px rgba(46,125,99,0.08);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border);">
+              <div>${statusBadgeHtml(log.status)}</div>
+              <div style="font-size:0.82rem;color:var(--text-secondary);">
+                <i class="fas fa-clock official-icon"></i><strong>${log.scanTime}</strong> · ${log.date} (${log.sessionKey === 'morning' ? 'វគ្គព្រឹក' : 'វគ្គរសៀល'})
+                ${log.distanceMeters != null ? ` · <span style="color:var(--success);font-weight:600;"><i class="fas fa-location-dot"></i> ${log.distanceMeters}m</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+              ${photoHtml}
+              <div style="flex:1;min-width:210px;font-size:0.86rem;line-height:1.75;">
+                <div style="font-family:'Moul','Khmer OS Muol',serif;font-size:1.1rem;color:var(--accent-dark);margin-bottom:4px;">${escapeHtml(st.nameKh || '')}</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 14px;color:var(--text-primary);">
+                  <div><span style="color:var(--text-secondary);">ឈ្មោះឡាតាំង៖</span> <strong>${escapeHtml(st.nameEn || '-')}</strong></div>
+                  <div><span style="color:var(--text-secondary);">អត្តលេខ៖</span> <strong style="color:var(--accent-dark);">${escapeHtml(st.studentId || st.id)}</strong></div>
+                  <div><span style="color:var(--text-secondary);">ភេទ៖</span> <strong>${escapeHtml(st.gender || '-')}</strong></div>
+                  <div><span style="color:var(--text-secondary);">ថ្ងៃកំណើត៖</span> <strong>${escapeHtml(st.dob || '-')}</strong></div>
+                  <div><span style="color:var(--text-secondary);">ថ្នាក់ទី៖</span> <strong>${escapeHtml(appData.settings.className || '-')}</strong></div>
+                  <div><span style="color:var(--text-secondary);">ទូរស័ព្ទ/អាណាព្យាបាល៖</span> <strong>${escapeHtml(st.phone || st.fatherPhone || st.motherPhone || '-')}</strong></div>
+                  <div style="grid-column:1/-1;"><span style="color:var(--text-secondary);">អាសយដ្ឋាន៖</span> <strong>${escapeHtml(st.address || '-')}</strong></div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:0.8rem;">
+                  <span style="padding:3px 9px;border-radius:6px;background:#ECFDF5;color:#065F46;">មករៀន៖ <strong>${stStats.present}</strong></span>
+                  <span style="padding:3px 9px;border-radius:6px;background:#FFFBEB;color:#92400E;">ចូលយឺត៖ <strong>${stStats.late}</strong></span>
+                  <span style="padding:3px 9px;border-radius:6px;background:#FEF2F2;color:#991B1B;">ចេញមុន៖ <strong>${stStats.earlyLeave}</strong></span>
+                  <span style="padding:3px 9px;border-radius:6px;background:#F0F9FF;color:#0369A1;">សុំច្បាប់៖ <strong>${stStats.permission}</strong></span>
+                  <span style="padding:3px 9px;border-radius:6px;background:#FEF2F2;color:#991B1B;">អវត្តមាន៖ <strong>${stStats.absent}</strong></span>
+                  <span style="padding:3px 9px;border-radius:6px;background:var(--accent-light);color:${adjColor};font-weight:700;">ពិន្ទុវត្តមានខែនេះ៖ ${adjText}</span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      showToast(`បានស្កេនជោគជ័យ៖ ${st.nameKh} (${(QR_STATUS_META[log.status] || {}).label || log.status})`);
+      refreshTodayQrLogTable();
+    } catch (e) {
+      playScanBeep(false);
+      showToast('បញ្ហាការតភ្ជាប់ Server: ' + e.message, true);
+    }
+  };
+
+  async function refreshTodayQrLogTable() {
+    const tbody = document.getElementById('qr-today-logs-body');
+    if (!tbody) return;
+    const today = todayStr();
+    const logs = await fetchServerQrLogs(today);
+    if (!logs || logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;"><i class="fas fa-qrcode official-icon"></i>មិនទាន់មានកំណត់ត្រាស្កេន QR ថ្ងៃនេះនៅឡើយទេ</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = logs
+      .map(
+        (l, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><strong>${escapeHtml(l.studentCode || l.studentId)}</strong></td>
+        <td>${escapeHtml(l.studentName)}</td>
+        <td>${l.sessionKey === 'morning' ? '<i class="fas fa-sun official-icon" style="color:var(--warning);"></i>ព្រឹក' : '<i class="fas fa-cloud-sun official-icon" style="color:var(--accent);"></i>រសៀល'}</td>
+        <td><strong>${escapeHtml(l.scanTime)}</strong></td>
+        <td>${statusBadgeHtml(l.status)}</td>
+        <td style="font-size:0.8rem;">${l.geofenceVerified ? `<span style="color:var(--success);font-weight:600;"><i class="fas fa-shield-halved"></i> ${l.distanceMeters != null ? l.distanceMeters + 'm' : 'OK'}</span>` : '<span style="color:var(--text-secondary);">—</span>'}</td>
+      </tr>`
+      )
+      .join('');
+  }
+
+  function renderAttendanceQrScanner() {
+    ensureSmsDefaults();
+    stopQrCameraIfRunning();
+    const geo = appData.settings.geofence;
+    const sch = appData.settings.attendanceSchedule;
+    const sampleStudent = (appData.students || [])[0];
+
+    document.getElementById('main-content').innerHTML = `
+      <div class="page-header">
+        <h2 class="page-title"><i class="fas fa-qrcode official-icon" style="color:var(--accent);"></i>ស្កេនវត្តមានតាមកាត QR (Geofencing)</h2>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="navigate('students-cards')"><i class="fas fa-id-card official-icon"></i>ព្រីនកាត QR សិស្ស</button>
+          <button class="btn btn-primary" onclick="navigate('attendance-moeys-reports')"><i class="fas fa-file-contract official-icon"></i>របាយការណ៍ក្រសួង</button>
+        </div>
+      </div>
+
+      <!-- Real-Time GPS Geofence Status Banner -->
+      <div id="qr-gps-banner" style="padding:12px 16px;border-radius:12px;border:1.5px solid var(--border);margin-bottom:18px;font-size:0.88rem;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+        <i class="fas fa-satellite-dish official-icon"></i>កំពុងពិនិត្យទីតាំង GPS សាលារៀន...
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px;margin-bottom:22px;align-items:start;">
+        <!-- LEFT: QR Camera + Manual Scanner -->
+        <div class="shell-card">
+          <h3 class="section-title" style="margin-bottom:14px;"><i class="fas fa-camera official-icon" style="color:var(--accent);"></i>កាមេរ៉ាស្កេន QR កាតសិស្ស</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div>
+              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">ប្រភេទស្កេន</label>
+              <select id="qr-action-mode" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);">
+                <option value="auto">ស្វ័យប្រវត្តិ (ចូល / ចេញ)</option>
+                <option value="check_in">ស្កេនចូលរៀន (Check-In / Late)</option>
+                <option value="check_out">ស្កេនចេញពីរៀន (Check-Out / Early)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">វេនសិក្សា</label>
+              <select id="qr-session-mode" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);">
+                <option value="auto">ស្វ័យប្រវត្តិតាមម៉ោង</option>
+                <option value="morning">វគ្គព្រឹក (${sch.morningStart}–${sch.morningEnd})</option>
+                <option value="afternoon">វគ្គរសៀល (${sch.afternoonStart}–${sch.afternoonEnd})</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="qr-camera-reader" style="width:100%;min-height:210px;border-radius:12px;overflow:hidden;background:#0F172A;display:flex;align-items:center;justify-content:center;color:#94A3B8;margin-bottom:10px;">
+            <div style="text-align:center;padding:24px;">
+              <i class="fas fa-qrcode" style="font-size:3rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
+              <div style="font-size:0.85rem;">ចុច «បើកកាមេរ៉ាស្កេន» ឬស្កេនដោយឧបករណ៍ USB QR Scanner</div>
+            </div>
+          </div>
+          <div id="qr-cam-status" style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:12px;"></div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.smsStartQrCamera()"><i class="fas fa-video official-icon"></i>បើកកាមេរ៉ាស្កេន</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsStopQrCamera()"><i class="fas fa-stop official-icon"></i>បិទកាមេរ៉ា</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsSimulateInSchoolGps()"><i class="fas fa-location-crosshairs official-icon"></i>GPS ក្នុងសាលា</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.smsSimulateOutOfSchoolGps()"><i class="fas fa-ban official-icon"></i>សាកល្បងក្រៅរង្វង់</button>
+          </div>
+
+          <div style="border-top:1px dashed var(--border);padding-top:12px;">
+            <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:6px;"><i class="fas fa-barcode official-icon"></i>ស្កេនដោយ USB Scanner ឬវាយអត្តលេខ / QR Token</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="qr-manual-input" placeholder="ស្កេនកាត QR ឬវាយអត្តលេខសិស្ស (ឧ. ${sampleStudent ? escapeHtml(sampleStudent.studentId || sampleStudent.id) : '0009'})" style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid var(--border);" onkeydown="if(event.key==='Enter'){event.preventDefault();window.smsSubmitQrScan(undefined,'manual');}">
+              <button type="button" class="btn btn-primary" onclick="window.smsSubmitQrScan(undefined,'manual')"><i class="fas fa-check-to-slot official-icon"></i>ស្កេន</button>
+            </div>
+            ${sampleStudent ? `<div style="margin-top:8px;font-size:0.78rem;color:var(--text-secondary);">សាកល្បងរហ័ស៖ <a href="#" onclick="event.preventDefault();window.smsSubmitQrScan('${escapeHtml(buildStudentQrPayload(sampleStudent))}','qr')" style="color:var(--accent);font-weight:600;"><i class="fas fa-bolt"></i> ស្កេនសិស្ស ${escapeHtml(sampleStudent.nameKh)} (${escapeHtml(sampleStudent.studentId || sampleStudent.id)})</a></div>` : ''}
+          </div>
+        </div>
+
+        <!-- RIGHT: Student Profile Result + Geofence Config -->
+        <div style="display:flex;flex-direction:column;gap:18px;">
+          <div class="shell-card">
+            <h3 class="section-title" style="margin-bottom:12px;"><i class="fas fa-id-badge official-icon" style="color:var(--accent);"></i>ព័ត៌មានសិស្សពេលស្កេនកាត QR</h3>
+            <div id="qr-scan-result-card" style="padding:22px;text-align:center;color:var(--text-secondary);background:var(--bg-primary);border-radius:10px;border:1px dashed var(--border);">
+              <i class="fas fa-address-card" style="font-size:2.2rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
+              ស្កេនកាត QR សិស្សដើម្បីបង្ហាញព័ត៌មានពេញលេញ (រូបថត, អត្តលេខ, ថ្នាក់, អាណាព្យាបាល, ម៉ោងចូល/ចេញ និងពិន្ទុវត្តមាន)
+            </div>
+          </div>
+
+          <div class="shell-card">
+            <h3 class="section-title" style="margin-bottom:12px;"><i class="fas fa-shield-halved official-icon" style="color:var(--accent);"></i>កំណត់រង្វង់ GPS សាលា (Anti-Home Scan) & ម៉ោងសិក្សា</h3>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:600;font-size:0.86rem;cursor:pointer;">
+              <input type="checkbox" id="geo-enabled" ${geo.enabled ? 'checked' : ''} style="width:17px;height:17px;">
+              <span>បើកការចាក់សោ GPS Geofencing (ហាមស្កេនក្រៅរង្វង់សាលា)</span>
+            </label>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;font-size:0.8rem;">
+              <div><label>Latitude</label><input type="number" step="0.000001" id="geo-lat" value="${geo.lat}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>Longitude</label><input type="number" step="0.000001" id="geo-lng" value="${geo.lng}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>រង្វង់ (ម៉ែត្រ)</label><input type="number" min="20" max="5000" id="geo-radius" value="${geo.radiusMeters}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;font-size:0.78rem;">
+              <div><label>ចូលព្រឹក</label><input type="time" id="sch-m-start" value="${sch.morningStart}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>ចេញព្រឹក</label><input type="time" id="sch-m-end" value="${sch.morningEnd}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>ចូលរសៀល</label><input type="time" id="sch-a-start" value="${sch.afternoonStart}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>ចេញរសៀល</label><input type="time" id="sch-a-end" value="${sch.afternoonEnd}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:0.78rem;">
+              <div><label>អនុគ្រោះចូលយឺត (នាទី)</label><input type="number" min="0" max="60" id="sch-grace" value="${sch.graceMinutes}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+              <div><label>កំណត់ចេញមុនម៉ោង (នាទី)</label><input type="number" min="0" max="120" id="sch-early" value="${sch.earlyLeaveMinutes}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshGps(true)"><i class="fas fa-crosshairs official-icon"></i>យកទីតាំងបច្ចុប្បន្នជាសាលា</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.smsSaveGeofenceAndSchedule()"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុកការកំណត់</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Live QR Scan Log -->
+      <div class="shell-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <h3 class="section-title" style="margin:0;"><i class="fas fa-list-check official-icon" style="color:var(--accent);"></i>កំណត់ត្រាស្កេន QR ថ្ងៃនេះ (${todayStr()})</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshQrLogsBtn()"><i class="fas fa-rotate official-icon"></i>ផ្ទុកឡើងវិញ</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ល.រ</th>
+                <th>អត្តលេខ</th>
+                <th>គោត្តនាម-នាម</th>
+                <th>វេន</th>
+                <th>ម៉ោងស្កេន</th>
+                <th>ស្ថានភាព (ចូល/ចេញ/យឺត/មុនម៉ោង)</th>
+                <th>GPS Geofence</th>
+              </tr>
+            </thead>
+            <tbody id="qr-today-logs-body">
+              <tr><td colspan="7" style="text-align:center;padding:18px;color:var(--text-secondary);">កំពុងផ្ទុក...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    // Initialize GPS & today logs
+    if (_currentGps.lat === null) {
+      window.smsRefreshGps(false);
+    } else {
+      updateGpsStatusBanner();
+    }
+    refreshTodayQrLogTable();
+  }
+
+  window.smsRefreshQrLogsBtn = refreshTodayQrLogTable;
+
+  // ============================================================================
+  // 4. OFFICIAL MoEYS ATTENDANCE REPORT CENTER (Monthly / Quarterly / Semester / Yearly)
+  // ============================================================================
+  let _moeysReportTab = 'quarter';
+
+  window.smsSwitchMoeysReportTab = function (tab) {
+    _moeysReportTab = tab;
+    renderMoeysAttendanceReports();
+  };
+
+  window.smsBuildMoeysReportRows = function (periodType, periodValue, qrLogs) {
+    const range = getDateRangeForPeriod(periodType, periodValue);
+    const students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    const rows = students.map((st, idx) => {
+      const stats = computeStudentAttendanceStats(st.id, range.start, range.end, qrLogs);
+      return { index: idx + 1, student: st, ...stats };
+    });
+    return { range, rows };
+  };
+
+  window.smsPrintMoeysAttendanceReport = async function () {
+    const val = document.getElementById('moeys-period-val')?.value || '';
+    const logs = await fetchServerQrLogs('');
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+    const s = appData.settings || {};
+    const html = `<!DOCTYPE html><html lang="km"><head><meta charset="UTF-8">
+      <title>របាយការណ៍វត្តមានផ្លូវការ — ${escapeHtml(range.label)}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+      <style>
+        body{font-family:'Siemreap','Noto Sans Khmer',sans-serif;color:#111;margin:0;padding:18px;background:#f4f6f9;}
+        .doc{max-width:297mm;margin:0 auto;background:#fff;padding:16mm 14mm;box-shadow:0 2px 16px rgba(0,0,0,.12);}
+        .head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;font-size:12.5px;}
+        .kingdom{font-family:'Moul',serif;font-size:14px;text-align:center;}
+        .motto{font-family:'Moul',serif;font-size:12px;text-align:center;margin-top:2px;}
+        h2{font-family:'Moul',serif;text-align:center;font-size:15px;margin:10px 0 4px;color:#1E3A8A;}
+        .sub{text-align:center;font-size:12.5px;margin-bottom:14px;}
+        table{width:100%;border-collapse:collapse;font-size:12px;}
+        th,td{border:1px solid #334155;padding:6px 7px;text-align:center;}
+        th{background:#EFF6FF;color:#1E3A8A;font-weight:700;}
+        td.left{text-align:left;}
+        .signs{display:flex;justify-content:space-between;margin-top:28px;font-size:12.5px;text-align:center;}
+        .sign-box{width:40%;}
+        .print-bar{text-align:center;margin-bottom:12px;}
+        .print-bar button{background:#1E3A8A;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:700;}
+        @media print{body{background:#fff;padding:0;}.doc{box-shadow:none;padding:0;}.print-bar{display:none;}@page{size:A4 landscape;margin:10mm;}}
+      </style></head><body>
+      <div class="print-bar"><button onclick="window.print()">ព្រីន / រក្សាជា PDF (A4 Landscape)</button></div>
+      <div class="doc">
+        <div class="head">
+          <div>
+            <div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')} ${escapeHtml(s.provinceName || '')}</div>
+            <div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div>
+            <div>ប្រព័ន្ធ៖ SMS-Attendance</div>
+          </div>
+          <div>
+            <div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            <div style="text-align:center;">៚</div>
+          </div>
+        </div>
+        <h2>របាយការណ៍បូកសរុបវត្តមានសិស្ស (${escapeHtml(range.label)})</h2>
+        <div class="sub">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · ឆ្នាំសិក្សា ${escapeHtml(s.schoolYear || '—')} · សិស្សសរុប ${toKhmerNum2(rows.length)} នាក់</div>
+        <table>
+          <thead>
+            <tr>
+              <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+              <th>មកទាន់ម៉ោង</th><th>ចូលក្រោយម៉ោង</th><th>ចេញមុនម៉ោង</th>
+              <th>សុំច្បាប់ (P)</th><th>គ្មានច្បាប់ (A)</th><th>អត្រាវត្តមាន (%)</th><th>បូក/ដកពិន្ទុ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr>
+                <td>${r.index}</td>
+                <td>${escapeHtml(r.student.studentId || r.student.id)}</td>
+                <td class="left">${escapeHtml(r.student.nameKh || '')}</td>
+                <td>${escapeHtml(r.student.gender || '')}</td>
+                <td>${r.present}</td><td>${r.late}</td><td>${r.earlyLeave}</td>
+                <td>${r.permission}</td><td style="color:#B91C1C;font-weight:700;">${r.absent}</td>
+                <td><strong>${r.rate}%</strong></td>
+                <td style="font-weight:700;color:${r.adjustment >= 0 ? '#047857' : '#B91C1C'};">${r.adjustment >= 0 ? '+' + r.adjustment : r.adjustment}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="signs">
+          <div class="sign-box">
+            <div>បានឃើញ និងឯកភាព</div>
+            <div style="font-weight:700;margin-top:4px;">នាយកសាលា</div>
+            <div style="height:52px;"></div>
+            <div style="font-weight:700;">${escapeHtml(s.principalName || '................................')}</div>
+          </div>
+          <div class="sign-box">
+            <div>គ្រូបន្ទុកថ្នាក់</div>
+            <div style="height:60px;"></div>
+            <div style="font-weight:700;">${escapeHtml(s.teacherName || '................................')}</div>
+          </div>
+        </div>
+      </div></body></html>`;
+    openPrintWindow(html, 1100, 820);
+  };
+
+  window.smsExportMoeysAttendanceExcel = async function () {
+    if (typeof XLSX === 'undefined') { showToast('មិនមាន SheetJS ទេ', true); return; }
+    const val = document.getElementById('moeys-period-val')?.value || '';
+    const logs = await fetchServerQrLogs('');
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+    const sheetRows = rows.map(r => ({
+      'ល.រ': r.index,
+      'អត្តលេខ': r.student.studentId || r.student.id,
+      'គោត្តនាម-នាម': r.student.nameKh || '',
+      'ភេទ': r.student.gender || '',
+      'មកទាន់ម៉ោង': r.present,
+      'ចូលក្រោយម៉ោង': r.late,
+      'ចេញមុនម៉ោង': r.earlyLeave,
+      'សុំច្បាប់ (P)': r.permission,
+      'គ្មានច្បាប់ (A)': r.absent,
+      'អត្រាវត្តមាន (%)': r.rate + '%',
+      'បូក/ដកពិន្ទុវត្តមាន': r.adjustment,
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(sheetRows);
+    XLSX.utils.book_append_sheet(wb, ws, 'Attendance_MoEYS');
+    XLSX.writeFile(wb, `SMS-Attendance_${_moeysReportTab}_${todayStr()}.xlsx`);
+    showToast(`បានទាញយករបាយការណ៍ Excel (${range.label})!`);
+  };
+
+  async function refreshMoeysReportTable() {
+    const tbody = document.getElementById('moeys-report-tbody');
+    const summaryEl = document.getElementById('moeys-report-summary');
+    if (!tbody) return;
+    const val = document.getElementById('moeys-period-val')?.value || '';
+    const logs = await fetchServerQrLogs('');
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+
+    const sumP = rows.reduce((a, b) => a + b.present, 0);
+    const sumL = rows.reduce((a, b) => a + b.late, 0);
+    const sumE = rows.reduce((a, b) => a + b.earlyLeave, 0);
+    const sumPerm = rows.reduce((a, b) => a + b.permission, 0);
+    const sumAbs = rows.reduce((a, b) => a + b.absent, 0);
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <span style="padding:5px 12px;border-radius:8px;background:#EFF6FF;color:#1E3A8A;font-weight:600;"><i class="fas fa-calendar official-icon"></i>${escapeHtml(range.label)}</span>
+        <span style="padding:5px 12px;border-radius:8px;background:#ECFDF5;color:#065F46;">មកទាន់ម៉ោង៖ <strong>${sumP}</strong></span>
+        <span style="padding:5px 12px;border-radius:8px;background:#FFFBEB;color:#92400E;">ចូលយឺត៖ <strong>${sumL}</strong></span>
+        <span style="padding:5px 12px;border-radius:8px;background:#FEF2F2;color:#991B1B;">ចេញមុន៖ <strong>${sumE}</strong></span>
+        <span style="padding:5px 12px;border-radius:8px;background:#F0F9FF;color:#0369A1;">សុំច្បាប់៖ <strong>${sumPerm}</strong></span>
+        <span style="padding:5px 12px;border-radius:8px;background:#FEF2F2;color:#991B1B;">គ្មានច្បាប់៖ <strong>${sumAbs}</strong></span>`;
+    }
+
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្សក្នុងថ្នាក់</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map(
+        r => `
+      <tr>
+        <td>${r.index}</td>
+        <td><strong>${escapeHtml(r.student.studentId || r.student.id)}</strong></td>
+        <td style="text-align:left;font-weight:600;">${escapeHtml(r.student.nameKh || '')}</td>
+        <td>${escapeHtml(r.student.gender || '')}</td>
+        <td style="color:var(--success);font-weight:600;">${r.present}</td>
+        <td style="color:#B45309;font-weight:600;">${r.late}</td>
+        <td style="color:#B91C1C;font-weight:600;">${r.earlyLeave}</td>
+        <td style="color:#0369A1;font-weight:600;">${r.permission}</td>
+        <td style="color:var(--danger);font-weight:700;">${r.absent}</td>
+        <td><strong>${r.rate}%</strong></td>
+        <td style="font-weight:700;color:${r.adjustment >= 0 ? 'var(--success)' : 'var(--danger)'};">${r.adjustment >= 0 ? '+' + r.adjustment : r.adjustment}</td>
+      </tr>`
+      )
+      .join('');
+  }
+
+  window.smsRefreshMoeysReport = refreshMoeysReportTable;
+
+  function renderMoeysAttendanceReports() {
+    ensureSmsDefaults();
+    const yr = new Date().getFullYear();
+    const ym = `${yr}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+
+    let selectorHtml = '';
+    if (_moeysReportTab === 'month') {
+      selectorHtml = `<input type="month" id="moeys-period-val" value="${ym}" onchange="window.smsRefreshMoeysReport()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">`;
+    } else if (_moeysReportTab === 'quarter') {
+      selectorHtml = `<select id="moeys-period-val" onchange="window.smsRefreshMoeysReport()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
+        <option value="${yr}-Q1">ត្រីមាសទី ១ (មករា – មីនា ${yr})</option>
+        <option value="${yr}-Q2">ត្រីមាសទី ២ (មេសា – មិថុនា ${yr})</option>
+        <option value="${yr}-Q3">ត្រីមាសទី ៣ (កក្កដា – កញ្ញា ${yr})</option>
+        <option value="${yr}-Q4">ត្រីមាសទី ៤ (តុលា – ធ្នូ ${yr})</option>
+      </select>`;
+    } else if (_moeysReportTab === 'semester') {
+      selectorHtml = `<select id="moeys-period-val" onchange="window.smsRefreshMoeysReport()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
+        <option value="sem1">ឆមាសទី ១</option>
+        <option value="sem2">ឆមាសទី ២</option>
+      </select>`;
+    } else {
+      selectorHtml = `<select id="moeys-period-val" onchange="window.smsRefreshMoeysReport()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
+        <option value="${yr}">ឆ្នាំ ${yr}</option>
+        <option value="${yr - 1}">ឆ្នាំ ${yr - 1}</option>
+        <option value="${yr + 1}">ឆ្នាំ ${yr + 1}</option>
+      </select>`;
+    }
+
+    const tabBtn = (id, label, icon) => `
+      <button type="button" class="btn ${_moeysReportTab === id ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="window.smsSwitchMoeysReportTab('${id}')">
+        <i class="fas ${icon} official-icon"></i>${label}
+      </button>`;
+
+    document.getElementById('main-content').innerHTML = `
+      <div class="page-header">
+        <h2 class="page-title"><i class="fas fa-file-contract official-icon" style="color:var(--accent);"></i>របាយការណ៍វត្តមានស្តង់ដារក្រសួងអប់រំ (MoEYS)</h2>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.smsExportMoeysAttendanceExcel()"><i class="fas fa-file-excel official-icon" style="color:var(--success);"></i>ទាញយក Excel</button>
+          <button class="btn btn-primary" onclick="window.smsPrintMoeysAttendanceReport()"><i class="fas fa-print official-icon"></i>ព្រីនរបាយការណ៍ផ្លូវការ (A4)</button>
+        </div>
+      </div>
+
+      <div class="shell-card" style="margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${tabBtn('month', 'ប្រចាំខែ', 'fa-calendar-day')}
+            ${tabBtn('quarter', 'ប្រចាំត្រីមាស', 'fa-calendar-week')}
+            ${tabBtn('semester', 'ប្រចាំឆមាស', 'fa-calendar-days')}
+            ${tabBtn('year', 'ប្រចាំឆ្នាំ', 'fa-calendar')}
+          </div>
+          <div>${selectorHtml}</div>
+        </div>
+        <div id="moeys-report-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:0.84rem;"></div>
+      </div>
+
+      <div class="shell-card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+                <th>មកទាន់ម៉ោង</th><th>ចូលក្រោយម៉ោង</th><th>ចេញមុនម៉ោង</th>
+                <th>សុំច្បាប់ (P)</th><th>គ្មានច្បាប់ (A)</th><th>អត្រាវត្តមាន</th><th>បូក/ដកពិន្ទុ</th>
+              </tr>
+            </thead>
+            <tbody id="moeys-report-tbody">
+              <tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    refreshMoeysReportTable();
+  }
+
+  // ============================================================================
+  // 5. ATTENDANCE-TO-SCORE LINKAGE TABLE (`exam-attendance-link`)
+  // ============================================================================
+  window.smsSaveScorePolicy = function () {
+    ensureSmsDefaults();
+    appData.settings.scorePolicy = {
+      enabled: !!document.getElementById('sp-enabled')?.checked,
+      fullAttendanceBonus: parseFloat(document.getElementById('sp-bonus')?.value || '0') || 0,
+      absentDeduction: parseFloat(document.getElementById('sp-absent')?.value || '0') || 0,
+      permissionDeduction: parseFloat(document.getElementById('sp-perm')?.value || '0') || 0,
+      lateDeduction: parseFloat(document.getElementById('sp-late')?.value || '0') || 0,
+      earlyLeaveDeduction: parseFloat(document.getElementById('sp-early')?.value || '0') || 0,
+    };
+    saveData();
+    showToast('បានរក្សាទុកគោលការណ៍បូក/ដកពិន្ទុវត្តមានតាមស្តង់ដារក្រសួង!');
+    refreshAttendanceScoreLinkTable();
+  };
+
+  function getStudentRawExamTotal(studentId, periodKey) {
+    let total = 0, coefSum = 0, hasAny = false;
+    (appData.subjects || []).forEach(sub => {
+      const d = typeof getExamData === 'function' ? getExamData(studentId, sub.name) : {};
+      const v = d[periodKey];
+      if (v !== '' && v !== null && v !== undefined && !isNaN(parseFloat(v))) {
+        total += parseFloat(v);
+        coefSum += parseFloat(sub.coefficient || 1);
+        hasAny = true;
+      }
+    });
+    return { total: hasAny ? total : 0, coefSum, hasAny };
+  }
+
+  function moeysGradeLetter(avg) {
+    if (avg >= 45) return { g: 'A (ល្អប្រសើរ)', c: '#047857' };
+    if (avg >= 40) return { g: 'B (ល្អណាស់)', c: '#1D4ED8' };
+    if (avg >= 35) return { g: 'C (ល្អ)', c: '#0F766E' };
+    if (avg >= 30) return { g: 'D (ល្អបង្គួរ)', c: '#B45309' };
+    if (avg >= 25) return { g: 'E (មធ្យម)', c: '#C2410C' };
+    return { g: 'F (ខ្សោយ)', c: '#B91C1C' };
+  }
+
+  async function computeAttendanceScoreRows() {
+    ensureSmsDefaults();
+    const periodKey = document.getElementById('asl-exam-period')?.value || 'm1';
+    const attMonth = document.getElementById('asl-att-month')?.value || '';
+    const logs = await fetchServerQrLogs(attMonth);
+    const start = attMonth ? `${attMonth}-01` : '';
+    const end = attMonth ? `${attMonth}-31` : '';
+
+    const totalCoef = typeof getExaminedCoef === 'function' ? getExaminedCoef(appData.subjects || [], periodKey) : 0;
+    const effectiveCoef = totalCoef > 0 ? totalCoef : (appData.subjects || []).reduce((a, s) => a + parseFloat(s.coefficient || 1), 0) || 1;
+
+    const students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    const rows = students.map(st => {
+      const raw = getStudentRawExamTotal(st.id, periodKey);
+      const att = computeStudentAttendanceStats(st.id, start, end, logs);
+      const adjustedTotal = Math.max(0, Math.round((raw.total + att.adjustment) * 100) / 100);
+      const rawAvg = Math.round((raw.total / effectiveCoef) * 100) / 100;
+      const finalAvg = Math.round((adjustedTotal / effectiveCoef) * 100) / 100;
+      const grade = moeysGradeLetter(finalAvg);
+      return { student: st, rawTotal: raw.total, rawAvg, att, adjustedTotal, finalAvg, grade, effectiveCoef };
+    });
+
+    // Rank by finalAvg descending
+    const sorted = [...rows].sort((a, b) => b.finalAvg - a.finalAvg);
+    let rnk = 0, prev = null, cnt = 0;
+    const rankMap = {};
+    sorted.forEach(x => {
+      cnt++;
+      if (prev === null || x.finalAvg < prev) { rnk = cnt; prev = x.finalAvg; }
+      rankMap[x.student.id] = rnk;
+    });
+    rows.forEach(x => { x.rank = rankMap[x.student.id]; });
+    return { periodKey, attMonth, effectiveCoef, rows };
+  }
+
+  async function refreshAttendanceScoreLinkTable() {
+    const tbody = document.getElementById('asl-tbody');
+    if (!tbody) return;
+    const { rows } = await computeAttendanceScoreRows();
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្ស</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${escapeHtml(r.student.studentId || r.student.id)}</strong></td>
+        <td style="text-align:left;font-weight:600;">${escapeHtml(r.student.nameKh || '')}</td>
+        <td>${escapeHtml(r.student.gender || '')}</td>
+        <td>${r.rawTotal.toFixed(2)}</td>
+        <td style="color:var(--danger);font-weight:700;">${r.att.absent}</td>
+        <td style="color:#0369A1;">${r.att.permission}</td>
+        <td style="color:#B45309;">${r.att.late + r.att.earlyLeave}</td>
+        <td style="font-weight:700;color:${r.att.adjustment >= 0 ? 'var(--success)' : 'var(--danger)'};">${r.att.adjustment >= 0 ? '+' + r.att.adjustment.toFixed(2) : r.att.adjustment.toFixed(2)}</td>
+        <td><strong>${r.adjustedTotal.toFixed(2)}</strong></td>
+        <td><strong style="color:var(--accent-dark);">${r.finalAvg.toFixed(2)}</strong></td>
+        <td><span style="font-weight:700;color:${r.grade.c};">${r.grade.g}</span> · <strong>#${r.rank}</strong></td>
+      </tr>`
+      )
+      .join('');
+  }
+
+  window.smsRefreshAttendanceScoreLink = refreshAttendanceScoreLinkTable;
+
+  window.smsPrintAttendanceScoreLink = async function () {
+    const { periodKey, attMonth, effectiveCoef, rows } = await computeAttendanceScoreRows();
+    const s = appData.settings || {};
+    const html = `<!DOCTYPE html><html lang="km"><head><meta charset="UTF-8">
+      <title>តារាងភ្ជាប់វត្តមាន និងពិន្ទុសិស្ស — SMS-Attendance</title>
+      <link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+      <style>
+        body{font-family:'Siemreap','Noto Sans Khmer',sans-serif;margin:0;padding:18px;background:#f4f6f9;color:#111;}
+        .doc{max-width:297mm;margin:0 auto;background:#fff;padding:14mm;box-shadow:0 2px 16px rgba(0,0,0,.12);}
+        .head{display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px;}
+        .kingdom,.motto{font-family:'Moul',serif;text-align:center;}
+        h2{font-family:'Moul',serif;text-align:center;color:#1E3A8A;font-size:15px;margin:8px 0 4px;}
+        table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
+        th,td{border:1px solid #334155;padding:6px;text-align:center;}
+        th{background:#EFF6FF;color:#1E3A8A;}
+        td.left{text-align:left;}
+        .print-bar{text-align:center;margin-bottom:10px;}
+        .print-bar button{background:#1E3A8A;color:#fff;border:none;padding:8px 18px;border-radius:8px;cursor:pointer;font-weight:700;font-family:inherit;}
+        @media print{body{background:#fff;padding:0;}.doc{box-shadow:none;padding:0;}.print-bar{display:none;}@page{size:A4 landscape;margin:10mm;}}
+      </style></head><body>
+      <div class="print-bar"><button onclick="window.print()">ព្រីន / រក្សាជា PDF</button></div>
+      <div class="doc">
+        <div class="head">
+          <div><div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')}</div><div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div></div>
+          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div></div>
+        </div>
+        <h2>តារាងពិន្ទុប្រឡងភ្ជាប់ជាមួយវត្តមានសិស្ស (MoEYS Standard)</h2>
+        <div style="text-align:center;font-size:12px;">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · វគ្គពិន្ទុ៖ ${escapeHtml(periodKey)} · ខែវត្តមាន៖ ${escapeHtml(attMonth || 'សរុបទាំងអស់')} · មេគុណសរុប៖ ${effectiveCoef}</div>
+        <table>
+          <thead><tr><th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th><th>ពិន្ទុប្រឡងដើម</th><th>គ្មានច្បាប់</th><th>សុំច្បាប់</th><th>យឺត/ចេញមុន</th><th>បូក/ដកវត្តមាន</th><th>ពិន្ទុចុងក្រោយ</th><th>មធ្យមភាគ</th><th>និទ្ទេស & ចំណាត់ថ្នាក់</th></tr></thead>
+          <tbody>
+            ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.student.studentId || r.student.id)}</td><td class="left">${escapeHtml(r.student.nameKh || '')}</td><td>${escapeHtml(r.student.gender || '')}</td><td>${r.rawTotal.toFixed(2)}</td><td>${r.att.absent}</td><td>${r.att.permission}</td><td>${r.att.late + r.att.earlyLeave}</td><td style="font-weight:700;">${r.att.adjustment >= 0 ? '+' + r.att.adjustment.toFixed(2) : r.att.adjustment.toFixed(2)}</td><td><strong>${r.adjustedTotal.toFixed(2)}</strong></td><td><strong>${r.finalAvg.toFixed(2)}</strong></td><td>${r.grade.g} · #${r.rank}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div></body></html>`;
+    openPrintWindow(html, 1100, 820);
+  };
+
+  function renderAttendanceScoreLink() {
+    ensureSmsDefaults();
+    const p = appData.settings.scorePolicy;
+    const monthLabels = typeof getExamMonthLabels === 'function' ? getExamMonthLabels(false) : {};
+    const periodOpts = [
+      ...Object.entries(monthLabels).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`),
+      `<option value="sem1">ប្រឡងឆមាសទី ១</option>`,
+      `<option value="sem2">ប្រឡងឆមាសទី ២</option>`,
+    ].join('');
+
+    document.getElementById('main-content').innerHTML = `
+      <div class="page-header">
+        <h2 class="page-title"><i class="fas fa-link official-icon" style="color:var(--accent);"></i>តារាងភ្ជាប់វត្តមាន និងពិន្ទុសិស្ស (MoEYS)</h2>
+        <div class="page-actions">
+          <button class="btn btn-primary" onclick="window.smsPrintAttendanceScoreLink()"><i class="fas fa-print official-icon"></i>ព្រីនតារាងផ្លូវការ</button>
+        </div>
+      </div>
+
+      <!-- MoEYS Policy Config Card -->
+      <div class="shell-card" style="margin-bottom:18px;">
+        <h3 class="section-title" style="margin-bottom:10px;"><i class="fas fa-scale-balanced official-icon" style="color:var(--accent);"></i>គោលការណ៍បូក/ដកពិន្ទុវត្តមានតាមស្តង់ដារក្រសួងអប់រំ</h3>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.86rem;cursor:pointer;">
+            <input type="checkbox" id="sp-enabled" ${p.enabled ? 'checked' : ''} style="width:17px;height:17px;">
+            <span>បើកការភ្ជាប់បូក/ដកពិន្ទុវត្តមានស្វ័យប្រវត្តិជាមួយពិន្ទុប្រឡង</span>
+          </label>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">រូបមន្ត៖ <code>ពិន្ទុចុងក្រោយ = ពិន្ទុប្រឡងដើម + ពិន្ទុវត្តមានពេញ − (A×ដកA + P×ដកP + យឺត×ដកយឺត + ចេញមុន×ដកមុន)</code></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;font-size:0.8rem;margin-bottom:12px;">
+          <div><label>បូកវត្តមានពេញ (+)</label><input type="number" step="0.25" id="sp-bonus" value="${p.fullAttendanceBonus}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+          <div><label>ដកអវត្តមានគ្មានច្បាប់ (−/លើក)</label><input type="number" step="0.25" id="sp-absent" value="${p.absentDeduction}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+          <div><label>ដកសុំច្បាប់ (−/លើក)</label><input type="number" step="0.25" id="sp-perm" value="${p.permissionDeduction}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+          <div><label>ដកចូលក្រោយម៉ោង (−/លើក)</label><input type="number" step="0.25" id="sp-late" value="${p.lateDeduction}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+          <div><label>ដកចេញមុនម៉ោង (−/លើក)</label><input type="number" step="0.25" id="sp-early" value="${p.earlyLeaveDeduction}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <select id="asl-exam-period" onchange="window.smsRefreshAttendanceScoreLink()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">${periodOpts}</select>
+            <input type="month" id="asl-att-month" value="" onchange="window.smsRefreshAttendanceScoreLink()" title="ទុកទទេ = គិតវត្តមានសរុបទាំងអស់" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
+            <span style="font-size:0.78rem;color:var(--text-secondary);">(ទុកប្រអប់ខែទទេ = គិតវត្តមានសរុបទាំងអស់)</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.smsSaveScorePolicy()"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុក និងគណនាឡើងវិញ</button>
+        </div>
+      </div>
+
+      <div class="shell-card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+                <th>ពិន្ទុប្រឡងដើម</th><th>គ្មានច្បាប់ (A)</th><th>សុំច្បាប់ (P)</th><th>យឺត/ចេញមុន</th>
+                <th>បូក/ដកវត្តមាន (±)</th><th>ពិន្ទុចុងក្រោយ</th><th>មធ្យមភាគ</th><th>និទ្ទេស & ចំណាត់ថ្នាក់</th>
+              </tr>
+            </thead>
+            <tbody id="asl-tbody">
+              <tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    refreshAttendanceScoreLinkTable();
+  }
+
+  // ============================================================================
+  // 6. RBAC ROLES, PERMISSIONS & SECURITY AUDIT LOG CONTROLLER PAGE
+  // ============================================================================
+  async function renderRbacPermissions() {
+    const auth = typeof getAuth === 'function' ? getAuth() : null;
+    document.getElementById('main-content').innerHTML = `
+      <div class="page-header">
+        <h2 class="page-title"><i class="fas fa-user-shield official-icon" style="color:var(--accent);"></i>សិទ្ធិប្រើប្រាស់ (RBAC) & កំណត់ត្រាសុវត្ថិភាព</h2>
+      </div>
+      <div id="rbac-matrix-container" class="shell-card" style="margin-bottom:20px;">កំពុងផ្ទុកតារាងសិទ្ធិ RBAC...</div>
+      <div id="rbac-audit-container" class="shell-card">កំពុងផ្ទុកកំណត់ត្រាសុវត្ថិភាព (Audit Logs)...</div>
+    `;
+
+    try {
+      const res = await fetch('/api/rbac/matrix', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: auth?.username || '', passwordHash: auth?.passwordHash || '' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unauthorized');
+
+      const roles = data.roles || [];
+      const perms = data.permissions || [];
+      const rp = data.rolePermissions || {};
+
+      document.getElementById('rbac-matrix-container').innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <h3 class="section-title" style="margin:0;"><i class="fas fa-key official-icon" style="color:var(--accent);"></i>តារាងកំណត់សិទ្ធិតាមតួនាទី (Role-Based Access Control Matrix)</h3>
+          <span style="padding:5px 12px;border-radius:999px;background:var(--accent-light);color:var(--accent-dark);font-size:0.82rem;font-weight:700;">
+            តួនាទីបច្ចុប្បន្ន៖ ${escapeHtml(data.currentRole)} (${(data.currentPermissions || []).length} / ${perms.length} សិទ្ធិ)
+          </span>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ម៉ូឌុល</th>
+                <th style="text-align:left;">សិទ្ធិប្រើប្រាស់ (Permission)</th>
+                ${roles.map(r => `<th><span style="display:inline-block;padding:2px 8px;border-radius:6px;background:${r.badge_color};color:#fff;font-size:0.75rem;">${escapeHtml(r.name_kh)}</span><div style="font-size:0.7rem;opacity:0.75;margin-top:2px;">${escapeHtml(r.code)}</div></th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${perms.map(p => `
+                <tr>
+                  <td><strong>${escapeHtml(p.module)}</strong></td>
+                  <td style="text-align:left;"><div>${escapeHtml(p.kh)}</div><code style="font-size:0.72rem;color:var(--text-secondary);">${escapeHtml(p.code)}</code></td>
+                  ${roles.map(r => {
+                    const ok = (rp[r.code] || []).includes(p.code);
+                    return `<td>${ok ? '<i class="fas fa-circle-check" style="color:var(--success);font-size:1.05rem;"></i>' : '<i class="fas fa-minus" style="color:#CBD5E1;"></i>'}</td>`;
+                  }).join('')}
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      const logs = data.auditLogs || [];
+      document.getElementById('rbac-audit-container').innerHTML = `
+        <h3 class="section-title" style="margin-bottom:12px;"><i class="fas fa-shield-alt official-icon" style="color:var(--accent);"></i>កំណត់ត្រាសុវត្ថិភាព Login & ការស្កេន (Audit Trail)</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>ពេលវេលា</th><th>អ្នកប្រើ</th><th>តួនាទី</th><th>សកម្មភាព</th><th>ព័ត៌មានលម្អិត</th><th>ស្ថានភាព</th></tr></thead>
+            <tbody>
+              ${logs.length === 0 ? '<tr><td colspan="6" style="text-align:center;padding:18px;color:var(--text-secondary);">មិនទាន់មានកំណត់ត្រា</td></tr>' : logs.map(l => `
+                <tr>
+                  <td style="font-size:0.78rem;white-space:nowrap;">${escapeHtml(l.createdAt)}</td>
+                  <td><strong>${escapeHtml(l.username || '-')}</strong></td>
+                  <td>${escapeHtml(l.role || '-')}</td>
+                  <td><code>${escapeHtml(l.action)}</code></td>
+                  <td style="text-align:left;font-size:0.8rem;">${escapeHtml(l.details || '')}</td>
+                  <td><span style="padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:700;background:${l.status === 'allowed' ? '#ECFDF5' : '#FEF2F2'};color:${l.status === 'allowed' ? '#047857' : '#B91C1C'};">${escapeHtml(l.status)}</span></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    } catch (e) {
+      document.getElementById('rbac-matrix-container').innerHTML = `<div style="color:var(--danger);"><i class="fas fa-triangle-exclamation official-icon"></i>${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  // ============================================================================
+  // 7. REGISTER NEW ROUTES & CLEANUP CAMERA ON NAVIGATION
+  // ============================================================================
+  if (typeof routes === 'object' && routes) {
+    routes['attendance-qr'] = renderAttendanceQrScanner;
+    routes['attendance-moeys-reports'] = renderMoeysAttendanceReports;
+    routes['exam-attendance-link'] = renderAttendanceScoreLink;
+    routes['rbac-permissions'] = renderRbacPermissions;
+  }
+
+  if (typeof window.navigate === 'function') {
+    const _origNavigate = window.navigate;
+    window.navigate = function (page) {
+      if (page !== 'attendance-qr') stopQrCameraIfRunning();
+      ensureSmsDefaults();
+      return _origNavigate(page);
+    };
+  }
+
+  // Run defaults once loaded
+  ensureSmsDefaults();
+})();

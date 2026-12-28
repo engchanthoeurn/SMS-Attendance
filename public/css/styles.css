@@ -445,13 +445,11 @@
   .nav-link:hover ~ .sub-menu,
   .nav-link.active ~ .sub-menu { /* keep open styling */ }
 
-  /* When hovering over submenu, parent tab text turns red */
-  .nav-item.has-sub:hover > .nav-link {
-    color: var(--danger);
-  }
-
+  /* Keep parent tab text crisp and readable when hovering or submenu active */
+  .nav-item.has-sub:hover > .nav-link,
+  .nav-item.has-sub.open > .nav-link,
   .nav-item.has-sub:has(.sub-link.active) > .nav-link {
-    color: var(--danger);
+    color: #ffffff;
   }
 
   .nav-icon {
@@ -2908,5 +2906,74 @@ body.role-monitor [onclick^="clearSemesterScores"] {
 @media (prefers-reduced-motion: reduce) {
   .lock-anim, .lock-anim .shackle, .lock-anim .lock-svg { animation: none !important; }
 }
+
+/* ========================================================
+   OFFICIAL SCHOOL ICON SYSTEM (Formal Institutional Icons)
+   ======================================================== */
+.official-icon {
+  margin-right: 6px;
+  display: inline-block;
+  vertical-align: -0.05em;
+}
+
+.dash-stat-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.shell-card:hover .dash-stat-icon {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+}
+
+.dash-stat-icon--primary {
+  background: #EFF6FF;
+  color: #2B5B84;
+  border: 1px solid #BFDBFE;
+}
+
+.dash-stat-icon--female {
+  background: #FDF2F8;
+  color: #B0577F;
+  border: 1px solid #FBCFE8;
+}
+
+.dash-stat-icon--danger {
+  background: #FEF2F2;
+  color: #C24A4A;
+  border: 1px solid #FECACA;
+}
+
+.dash-stat-icon--success {
+  background: #ECFDF5;
+  color: #2E7D63;
+  border: 1px solid #A7F3D0;
+}
+
+.empty-state .icon i {
+  font-size: 2.6rem;
+  color: var(--accent-dark);
+  opacity: 0.78;
+}
+
+.photo-icon i {
+  font-size: 2rem;
+  color: var(--accent-dark);
+  opacity: 0.75;
+}
+
+.toggle-password i {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+
 
 
