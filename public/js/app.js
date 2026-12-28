@@ -1138,15 +1138,6 @@ function autoHideSidebarOnMobile() {
 }
 
 function navigate(page) {
-  if (page === 'students-list' && (!appData.students || appData.students.length === 0)) {
-    openStudentModal();
-    if (window.innerWidth < 768) {
-      const sidebar = document.querySelector('.sidebar');
-      if (sidebar) sidebar.classList.remove('open');
-    }
-    return;
-  }
-
   currentPage = page; // ចងចាំ​ទំព័រ​បច្ចុប្បន្ន ដើម្បី auto-sync render ត្រឹមត្រូវ
 
   // បិទ​កាមេរ៉ា​ពេញលេញ​ពេល​ចេញ​ពី​ទំព័រ​ណាមួយ (ការពារ​ភ្លើង​កាមេរ៉ា​នៅ​បើក)
@@ -8206,8 +8197,8 @@ function handleSidebarLogoChange(input) {
 }
 
 function updateSidebarLabels() {
-  const school = (appData && appData.settings && appData.settings.schoolName) || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
-  const appTitle = (appData && appData.settings && appData.settings.appTitle) || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
+  const school = (appData && appData.settings && appData.settings.schoolName) || 'SMS-Attendance';
+  const appTitle = (appData && appData.settings && appData.settings.appTitle) || 'SMS-Attendance';
 
   const schoolTitleEl = document.getElementById('sidebar-school-title');
   if (schoolTitleEl) {
@@ -8268,7 +8259,8 @@ function updateSidebarLabels() {
     }
   }
 
-  // Change student list tab to Add Student if empty
+  // Always show all core SMS-Attendance menus (Students, QR Cards, Attendance/QR+GPS, Exams/Score-Link, Results)
+  // even on brand-new accounts with 0 students so no feature ever disappears on another device.
   const studentsListTab = document.querySelector('[data-page="students-list"]');
   const printTab = document.querySelector('[data-page="students-print"]');
   const ageStatsTab = document.querySelector('[data-page="students-age-stats"]');
@@ -8278,30 +8270,15 @@ function updateSidebarLabels() {
   const navResult = document.getElementById('nav-result');
 
   if (studentsListTab) {
-    if (!appData.students || appData.students.length === 0) {
-      studentsListTab.innerHTML = `<span class="sub-icon"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>បន្ថែមសិស្សថ្មី`;
-      studentsListTab.style.color = 'var(--primary)'; // Make it stand out
-      
-      // Hide other tabs
-      if (printTab) printTab.style.display = 'none';
-      if (ageStatsTab) ageStatsTab.style.display = 'none';
-      if (cardsTab) cardsTab.style.display = 'none';
-      if (navAttendance) navAttendance.style.display = 'none';
-      if (navExam) navExam.style.display = 'none';
-      if (navResult) navResult.style.display = 'none';
-    } else {
-      studentsListTab.innerHTML = `<span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></span>បញ្ជីសិស្ស`;
-      studentsListTab.style.color = '';
-      
-      // Show other tabs
-      if (printTab) printTab.style.display = '';
-      if (ageStatsTab) ageStatsTab.style.display = '';
-      if (cardsTab) cardsTab.style.display = '';
-      if (navAttendance) navAttendance.style.display = '';
-      if (navExam) navExam.style.display = '';
-      if (navResult) navResult.style.display = '';
-    }
+    studentsListTab.innerHTML = `<span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></span>បញ្ជីសិស្ស`;
+    studentsListTab.style.color = '';
   }
+  if (printTab) printTab.style.display = '';
+  if (ageStatsTab) ageStatsTab.style.display = '';
+  if (cardsTab) cardsTab.style.display = '';
+  if (navAttendance) navAttendance.style.display = '';
+  if (navExam) navExam.style.display = '';
+  if (navResult) navResult.style.display = '';
 
   // អនុវត្ត​ការ​បង្ហាញ/លាក់ menu តាម role (ត្រូវ​នៅ​ចុង​ក្រោយ ដើម្បី​សរសេរ​ជាន់​លើ)
   applyRoleMenuVisibility();
