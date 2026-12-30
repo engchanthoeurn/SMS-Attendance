@@ -172,6 +172,8 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 content_type = 'image/jpeg'
             elif local_path.endswith('.svg'):
                 content_type = 'image/svg+xml'
+            elif local_path.endswith('.ico'):
+                content_type = 'image/x-icon'
             elif local_path.endswith('.html'):
                 content_type = 'text/html; charset=utf-8'
             self.serve_static(local_path, content_type)

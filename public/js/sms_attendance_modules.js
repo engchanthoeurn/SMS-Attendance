@@ -1900,9 +1900,21 @@
     };
   }
 
+  // Sync custom uploaded school logo into browser tab Favicon automatically
+  function syncDynamicFavicon() {
+    try {
+      const customLogo = (typeof appData !== 'undefined' && appData && appData.settings && appData.settings.schoolLogo) || '';
+      if (!customLogo) return;
+      document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(el => {
+        el.href = customLogo;
+      });
+    } catch (e) {}
+  }
+
   // Run defaults once loaded
   ensureSmsDefaults();
   setTimeout(() => {
+    syncDynamicFavicon();
     if (typeof appData !== 'undefined' && appData && Array.isArray(appData.students) && appData.students.length > 0 && appData.students.length < 200) {
       const changed = populate200KampongChamStudents(false);
       if (changed && typeof currentPage === 'string' && typeof routes === 'object' && typeof routes[currentPage] === 'function') {
