@@ -493,9 +493,10 @@
       const log = data.log;
       const monthPrefix = log.date.slice(0, 7);
       const stStats = computeStudentAttendanceStats(st.id, `${monthPrefix}-01`, `${monthPrefix}-31`, appData.qrLogs);
-      const photoHtml = st.photo
-        ? `<img src="${st.photo}" alt="Photo" style="width:92px;height:114px;object-fit:cover;border-radius:10px;border:2px solid var(--accent);">`
-        : `<div style="width:92px;height:114px;border-radius:10px;background:var(--accent-light);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:700;border:2px solid var(--accent);">${escapeHtml((st.nameKh || '?')[0])}</div>`;
+      const avatarSrc = (typeof getStudentPhotoSrc === 'function')
+        ? getStudentPhotoSrc(st)
+        : (st.photo || (st.gender === 'ស្រី' ? '/images/avatar-girl.png' : '/images/avatar-boy.png'));
+      const photoHtml = `<img src="${avatarSrc}" alt="Photo" style="width:92px;height:114px;object-fit:${st.photo ? 'cover' : 'contain'};background:#fff;border-radius:10px;border:2px solid var(--accent);">`;
       const adjColor = stStats.adjustment >= 0 ? 'var(--success)' : 'var(--danger)';
       const adjText = stStats.adjustment >= 0 ? `+${stStats.adjustment}` : `${stStats.adjustment}`;
 

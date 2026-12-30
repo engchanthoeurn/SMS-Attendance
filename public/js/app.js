@@ -967,6 +967,19 @@ function genId() {
   return 'S' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substr(2, 3).toUpperCase();
 }
 
+// រូបតុក្កតាជំនួសស្វ័យប្រវត្តិតាមភេទ ពេលសិស្សមិនទាន់ដាក់រូបថត (ប្រុស / ស្រី)
+function getDefaultStudentAvatar(gender) {
+  const g = String(gender || '').trim().toLowerCase();
+  if (g === 'ស្រី' || g === 'f' || g === 'female' || g === 'girl') {
+    return '/images/avatar-girl.png';
+  }
+  return '/images/avatar-boy.png';
+}
+
+function getStudentPhotoSrc(st) {
+  return (st && st.photo) ? st.photo : getDefaultStudentAvatar(st && st.gender);
+}
+
 /* ========================================================
    UI HELPERS
    ======================================================== */
@@ -1844,7 +1857,7 @@ function renderStudentsTableContent(list, startIndex = 0) {
       ${list.map((s, i) => `
         <tr>
           <td>${startIndex + i + 1}</td>
-          <td style="${isHidden('photo')}">${s.photo ? `<img src="${s.photo}" class="student-photo" alt="">` : `<div class="photo-placeholder">${escapeHtml((s.nameKh || '?')[0])}</div>`}</td>
+          <td style="${isHidden('photo')}"><img src="${getStudentPhotoSrc(s)}" class="student-photo" style="object-fit:${s.photo ? 'cover' : 'contain'};background:#fff;" alt=""></td>
           <td style="${isHidden('id')}"><strong>${escapeHtml(s.studentId)}</strong></td>
           <td style="${isHidden('nameKh')}">
             <a href="#" onclick="event.preventDefault(); viewStudent('${s.id}')" style="font-weight: 500; color: #b73300; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">${escapeHtml(s.nameKh)}</a>
@@ -3198,8 +3211,7 @@ function viewStudent(id) {
     </div>
     <div style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start;">
       <div>
-        ${s.photo ? `<img src="${s.photo}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: cover; border: 3px solid var(--accent-light);">` :
-        `<div style="width: 140px; height: 140px; border-radius: 12px; background: var(--accent-light); display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--accent-dark); font-weight: 700;">${escapeHtml((s.nameKh || '?')[0])}</div>`}
+        <img src="${getStudentPhotoSrc(s)}" style="width: 140px; height: 140px; border-radius: 12px; object-fit: ${s.photo ? 'cover' : 'contain'}; background: #fff; border: 3px solid var(--accent-light);" alt="">
       </div>
       <div>
         <h3 style="font-family: 'Noto Serif Khmer', serif; color: var(--accent-dark); margin-bottom: 8px;">${escapeHtml(s.nameKh)}</h3>
@@ -3414,7 +3426,7 @@ function renderAttendanceList() {
 function renderAttCard(s, status, sessData) {
   return `
     <div class="attendance-row" style="border-left: 3px solid ${status === 'absent' ? 'var(--danger)' : 'var(--warning)'};">
-      ${s.photo ? `<img src="${s.photo}" class="student-photo">` : `<div class="photo-placeholder">${escapeHtml((s.nameKh || '?')[0])}</div>`}
+      <img src="${getStudentPhotoSrc(s)}" class="student-photo" style="object-fit:${s.photo ? 'cover' : 'contain'};background:#fff;" alt="">
       <div class="info">
         <div class="name">${escapeHtml(s.nameKh)}</div>
         <div class="id">${escapeHtml(s.studentId)}</div>
@@ -3468,7 +3480,7 @@ function openStudentPickerModal(session, date, status) {
         <div class="picker-row" data-name="${escapeHtml(s.nameKh)}" data-id="${escapeHtml(s.studentId)}"
           onclick="pickStudent('${s.id}','${status}','${date}','${session}')"
           style="display:flex; align-items:center; gap:12px; padding:10px; border-radius:8px; cursor:pointer; border:1px solid var(--border); margin-bottom:6px; transition:background 0.15s;">
-          ${s.photo ? `<img src="${s.photo}" class="student-photo">` : `<div class="photo-placeholder">${escapeHtml((s.nameKh||'?')[0])}</div>`}
+          <img src="${getStudentPhotoSrc(s)}" class="student-photo" style="object-fit:${s.photo ? 'cover' : 'contain'};background:#fff;" alt="">
           <div>
             <div style="font-weight:600;">${escapeHtml(s.nameKh)}</div>
             <div style="font-size:0.8rem; color:var(--text-secondary);">${escapeHtml(s.studentId)} · ${escapeHtml(s.gender)}</div>
@@ -10523,9 +10535,7 @@ function studentCardHtml(st) {
   const today = new Date();
   const dateStr = `ថ្ងៃទី${toKhmerNum2(today.getDate())} ខែ${kh[today.getMonth()]} ឆ្នាំ${toKhmerNum(today.getFullYear())}`;
   const schoolNameForDate = s.schoolName ? sc_abbrevSchoolName(s.schoolName) : '';
-  const photo = st.photo
-    ? `<img src="${st.photo}" alt="">`
-    : `<div class="sc-noimg">${escapeHtml((st.nameKh || '?')[0] || '?')}</div>`;
+  const photo = `<img src="${getStudentPhotoSrc(st)}" alt="" style="object-fit:${st.photo ? 'cover' : 'contain'};background:#fff;">`;
   const dept = [s.departmentName, s.provinceName].filter(Boolean).map(escapeHtml).join(' ') || 'មន្ទីរអប់រំ យុវជន និងកីឡា';
   const father = (st.parents && st.parents.fatherName) || '';
   const mother = (st.parents && st.parents.motherName) || '';
@@ -10647,9 +10657,7 @@ function scRenderList() {
   } else {
     cont.innerHTML = list.map(s => {
       const sel = _scSelected.has(s.id);
-      const thumb = s.photo
-        ? `<img src="${s.photo}" class="sc-thumb" alt="">`
-        : `<div class="sc-thumb sc-thumb-ph">${escapeHtml((s.nameKh || '?')[0] || '?')}</div>`;
+      const thumb = `<img src="${getStudentPhotoSrc(s)}" class="sc-thumb" style="object-fit:${s.photo ? 'cover' : 'contain'};background:#fff;" alt="">`;
       return `<label class="sc-item${sel ? ' sel' : ''}" data-id="${escapeHtml(s.id)}">
         <input type="checkbox" ${sel ? 'checked' : ''} onchange="scToggle(this)">
         ${thumb}
