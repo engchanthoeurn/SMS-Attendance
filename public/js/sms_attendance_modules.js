@@ -1690,6 +1690,186 @@
   }
 
   // ============================================================================
+  // 9. TELEGRAM BOT CONTROL CENTER (@sms_scan_bot)
+  // ============================================================================
+  async function renderTelegramBotCenter() {
+    ensureSmsDefaults();
+    if (!appData.settings.telegram) {
+      appData.settings.telegram = { enabled: true, chatId: '', alertGeofence: true };
+    }
+    const tg = appData.settings.telegram;
+    const mc = document.getElementById('main-content');
+    mc.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title"><i class="fab fa-telegram official-icon" style="color:#0088cc;"></i>Telegram Bot (@sms_scan_bot)</h1>
+          <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:4px;">ជូនដំណឹងអាណាព្យាបាលស្វ័យប្រវត្តិ · ស្កេនវត្តមាន QR + GPS · របាយការណ៍ប្រចាំថ្ងៃតាម Telegram</p>
+        </div>
+        <a href="https://t.me/sms_scan_bot" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;">
+          <i class="fab fa-telegram official-icon"></i>បើក @sms_scan_bot
+        </a>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-bottom:20px;">
+        <div class="card" style="margin:0;">
+          <h3 class="section-title"><i class="fas fa-robot official-icon" style="color:#0088cc;"></i>ស្ថានភាព Bot & កូដ QR ភ្ជាប់</h3>
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+            <div style="padding:8px;background:#fff;border:1.5px solid var(--border);border-radius:12px;text-align:center;">
+              <img src="/api/qr/svg?data=${encodeURIComponent('https://t.me/sms_scan_bot')}" alt="Telegram Bot QR" style="width:118px;height:118px;display:block;">
+              <div style="font-size:0.72rem;color:var(--accent-dark);font-weight:700;margin-top:4px;">@sms_scan_bot</div>
+            </div>
+            <div style="flex:1;min-width:190px;font-size:0.88rem;line-height:1.7;">
+              <div><strong>ឈ្មោះ Bot៖</strong> <a href="https://t.me/sms_scan_bot" target="_blank" rel="noopener" style="color:#0088cc;font-weight:700;">t.me/sms_scan_bot</a></div>
+              <div id="tg-live-status"><strong>ស្ថានភាព Server៖</strong> <span style="color:var(--text-secondary);">កំពុងពិនិត្យ...</span></div>
+              <div id="tg-webhook-status" style="font-size:0.8rem;color:var(--text-secondary);word-break:break-all;"></div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="smsSetupTelegramWebhook()"><i class="fas fa-link official-icon"></i>ភ្ជាប់ Webhook & Commands</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <h3 class="section-title"><i class="fas fa-bell official-icon" style="color:var(--accent);"></i>កំណត់ការជូនដំណឹង Telegram</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+              <input type="checkbox" id="tg-enabled" ${tg.enabled !== false ? 'checked' : ''} style="width:16px;height:16px;">
+              <span>បើកការជូនដំណឹងស្វ័យប្រវត្តិពេលស្កេនកាត QR</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+              <input type="checkbox" id="tg-alert-geo" ${tg.alertGeofence !== false ? 'checked' : ''} style="width:16px;height:16px;">
+              <span>ដាស់តឿនភ្លាមៗពេលមានការលួចស្កេនក្រៅរង្វង់ GPS សាលា</span>
+            </label>
+            <div class="form-group" style="margin:0;">
+              <label>Telegram Chat ID (គ្រូ ឬ Group សាលា — វាយ <code>/chatid</code> ទៅកាន់ @sms_scan_bot)</label>
+              <input type="text" id="tg-chat-id" value="${escapeHtml(tg.chatId || '')}" placeholder="ឧ. 123456789 ឬ -1001234567890">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="smsSaveTelegramSettings()"><i class="fas fa-save official-icon"></i>រក្សាទុក</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="smsSendTelegramAction('test')"><i class="fas fa-paper-plane official-icon"></i>ផ្ញើសារតេស្ត</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="smsSendTelegramAction('today')"><i class="fas fa-chart-bar official-icon"></i>ផ្ញើរបាយការណ៍ថ្ងៃនេះ</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="smsSendTelegramAction('rooms')"><i class="fas fa-door-open official-icon"></i>ផ្ញើស្ថិតិ ៨ បន្ទប់</button>
+            </div>
+            <div id="tg-action-feedback" style="font-size:0.84rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title"><i class="fas fa-terminal official-icon" style="color:var(--accent);"></i>ពាក្យបញ្ជាទាំងអស់របស់ @sms_scan_bot</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ពាក្យបញ្ជា (Command)</th>
+                <th>មុខងារប្រើប្រាស់</th>
+                <th>អ្នកប្រើប្រាស់</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>/start</code></td><td>បើកម៉ឺនុយដើម និងប៊ូតុងផ្ញើទីតាំង GPS សាលា</td><td>គ្រប់គ្នា</td></tr>
+              <tr><td><code>/student 0001</code></td><td>ស្វែងរកប្រវត្តិរូបសិស្សពេញលេញ (ថ្នាក់/បន្ទប់ · អាសយដ្ឋានក្រសួងមហាផ្ទៃ · អាណាព្យាបាល · វត្តមាន · ពិន្ទុ)</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
+              <tr><td><code>/score 0001</code></td><td>មើលតារាងភ្ជាប់វត្តមាន-ពិន្ទុប្រឡង MoEYS (បូក/ដក Δ · មធ្យមភាគ · និទ្ទេស A–F)</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
+              <tr><td><code>/scan 0001</code></td><td>ស្កេនវត្តមាន QR + ផ្ទៀងផ្ទាត់ GPS Haversine (ហាមស្កេនពីផ្ទះក្រៅ 150m)</td><td>គ្រូ / ប្រធានថ្នាក់</td></tr>
+              <tr><td><code>/today</code></td><td>របាយការណ៍វត្តមានសិស្សប្រចាំថ្ងៃ (មក · យឺត · ច្បាប់ · អវត្តមាន · ភាគរយ)</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/rooms</code></td><td>ស្ថិតិសិស្សទាំង ២០០ នាក់ បែងចែកតាម ៨ បន្ទប់ (៧ក – ១២ខ)</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/report</code></td><td>របាយការណ៍សង្ខេបស្តង់ដារក្រសួងអប់រំ (MoEYS)</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/subscribe 0001</code></td><td>ចុះឈ្មោះទទួលសារដាស់តឿនភ្លាមៗរាល់ពេលសិស្ស 0001 ស្កេន QR ចូល/ចេញ</td><td>អាណាព្យាបាល</td></tr>
+              <tr><td><code>/subscribe ALL</code></td><td>ចុះឈ្មោះទទួលសារដាស់តឿនគ្រប់សិស្ស និងការលួចស្កេនក្រៅ GPS</td><td>នាយក / រដ្ឋបាល</td></tr>
+              <tr><td><code>/chatid</code></td><td>មើលលេខ Chat ID សម្រាប់ភ្ជាប់ជាមួយផ្ទាំង Web App នេះ</td><td>គ្រប់គ្នា</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+
+    try {
+      const res = await fetch('/api/telegram/status');
+      const data = await res.json();
+      const stEl = document.getElementById('tg-live-status');
+      const whEl = document.getElementById('tg-webhook-status');
+      if (stEl) {
+        if (data.configured && data.success) {
+          stEl.innerHTML = `<strong>ស្ថានភាព Server៖</strong> <span style="color:var(--success);font-weight:700;"><i class="fas fa-circle-check"></i> កំពុងដំណើរការ (@${escapeHtml(data.botUsername)})</span>`;
+        } else {
+          stEl.innerHTML = `<strong>ស្ថានភាព Server៖</strong> <span style="color:var(--warning);font-weight:700;"><i class="fas fa-triangle-exclamation"></i> ត្រូវដាក់ TELEGRAM_BOT_TOKEN ក្នុង Vercel Env Vars</span>`;
+        }
+      }
+      if (whEl && data.webhook) {
+        whEl.innerHTML = `<strong>Webhook:</strong> <code>${escapeHtml(data.webhook.url || 'មិនទាន់ភ្ជាប់')}</code>`;
+      }
+    } catch (e) {}
+  }
+
+  window.smsSaveTelegramSettings = function () {
+    ensureSmsDefaults();
+    appData.settings.telegram = {
+      enabled: document.getElementById('tg-enabled')?.checked !== false,
+      alertGeofence: document.getElementById('tg-alert-geo')?.checked !== false,
+      chatId: (document.getElementById('tg-chat-id')?.value || '').trim(),
+    };
+    if (typeof saveData === 'function') saveData();
+    if (typeof showToast === 'function') showToast('✅ បានរក្សាទុកការកំណត់ Telegram Bot!');
+  };
+
+  window.smsSetupTelegramWebhook = async function () {
+    const auth = getAuth();
+    const fb = document.getElementById('tg-action-feedback');
+    if (fb) fb.innerHTML = '<span style="color:var(--text-secondary);">កំពុងភ្ជាប់ Webhook ទៅ Telegram...</span>';
+    try {
+      const res = await fetch('/api/telegram/setup-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: auth?.username || '',
+          passwordHash: auth?.passwordHash || '',
+          webhookUrl: `${window.location.origin}/api/telegram/webhook`,
+        }),
+      });
+      const data = await res.json();
+      if (fb) {
+        fb.innerHTML = data.success
+          ? `<span style="color:var(--success);font-weight:600;"><i class="fas fa-check-circle"></i> បានភ្ជាប់ Webhook និងពាក្យបញ្ជាខ្មែរទៅ @sms_scan_bot ដោយជោគជ័យ!</span>`
+          : `<span style="color:var(--danger);"><i class="fas fa-circle-xmark"></i> ${escapeHtml(data.webhookResult?.error || data.error || 'បរាជ័យ (ពិនិត្យ TELEGRAM_BOT_TOKEN)')}</span>`;
+      }
+    } catch (e) {
+      if (fb) fb.innerHTML = `<span style="color:var(--danger);">${escapeHtml(e.message)}</span>`;
+    }
+  };
+
+  window.smsSendTelegramAction = async function (kind) {
+    smsSaveTelegramSettings();
+    const auth = getAuth();
+    const chatId = (document.getElementById('tg-chat-id')?.value || '').trim();
+    const fb = document.getElementById('tg-action-feedback');
+    if (!chatId) {
+      if (fb) fb.innerHTML = '<span style="color:var(--danger);">សូមបញ្ចូល Telegram Chat ID ជាមុនសិន (បើក @sms_scan_bot ហើយវាយ /chatid)</span>';
+      return;
+    }
+    if (fb) fb.innerHTML = '<span style="color:var(--text-secondary);">កំពុងផ្ញើទៅ Telegram...</span>';
+    const endpoint = kind === 'test' ? '/api/telegram/test' : '/api/telegram/notify';
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: auth?.username || '',
+          passwordHash: auth?.passwordHash || '',
+          chatId,
+          type: kind,
+        }),
+      });
+      const data = await res.json();
+      if (fb) {
+        fb.innerHTML = data.success
+          ? `<span style="color:var(--success);font-weight:600;"><i class="fas fa-check-circle"></i> ${escapeHtml(data.message)}</span>`
+          : `<span style="color:var(--danger);"><i class="fas fa-circle-xmark"></i> ${escapeHtml(data.error || 'បរាជ័យ')}</span>`;
+      }
+    } catch (e) {
+      if (fb) fb.innerHTML = `<span style="color:var(--danger);">${escapeHtml(e.message)}</span>`;
+    }
+  };
+
+  // ============================================================================
   // 7. REGISTER NEW ROUTES & CLEANUP CAMERA ON NAVIGATION
   // ============================================================================
   if (typeof routes === 'object' && routes) {
@@ -1697,6 +1877,7 @@
     routes['attendance-moeys-reports'] = renderMoeysAttendanceReports;
     routes['exam-attendance-link'] = renderAttendanceScoreLink;
     routes['rbac-permissions'] = renderRbacPermissions;
+    routes['telegram-bot'] = renderTelegramBotCenter;
   }
 
   if (typeof window.navigate === 'function') {

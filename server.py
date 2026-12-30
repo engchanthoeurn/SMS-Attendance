@@ -28,6 +28,19 @@ from backend.rbac import (
 )
 from backend.qr_svg import generate_qr_svg
 from backend.seed_data import build_default_admin_app_data
+from backend.telegram_bot import (
+    BOT_USERNAME,
+    DEFAULT_WEB_APP_URL,
+    init_telegram_tables,
+    get_bot_token,
+    telegram_api_call,
+    send_telegram_message,
+    register_bot_commands,
+    handle_telegram_update,
+    notify_qr_scan_event,
+    build_today_summary_text,
+    build_rooms_summary_text,
+)
 
 # Database & static paths (portable relative to script directory; uses /tmp on Vercel Serverless)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -74,8 +87,9 @@ def init_db():
     """, (default_seed_json,))
     conn.commit()
     conn.close()
-    # Initialize normalized RBAC, QR Attendance Logs & Audit Log tables
+    # Initialize normalized RBAC, QR Attendance Logs, Telegram Subscriptions & Audit Log tables
     init_sms_attendance_tables(DB_PATH)
+    init_telegram_tables(DB_PATH)
 
 # Session store (in-memory)
 SESSIONS = {}
@@ -179,6 +193,31 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'public, max-age=86400')
             self.end_headers()
             self.wfile.write(svg_markup.encode('utf-8'))
+            return
+
+        if path == '/api/telegram/status':
+            tok = get_bot_token()
+            if not tok:
+                self.serve_json({
+                    'success': True,
+                    'configured': False,
+                    'botUsername': BOT_USERNAME,
+                    'botUrl': f'https://t.me/{BOT_USERNAME}',
+                    'webhookUrl': f'{DEFAULT_WEB_APP_URL}/api/telegram/webhook',
+                    'message': 'TELEGRAM_BOT_TOKEN not set in server environment variables',
+                })
+                return
+            me = telegram_api_call('getMe')
+            wh = telegram_api_call('getWebhookInfo')
+            self.serve_json({
+                'success': bool(me.get('ok')),
+                'configured': True,
+                'bot': me.get('result') or {},
+                'botUsername': (me.get('result') or {}).get('username', BOT_USERNAME),
+                'botUrl': f"https://t.me/{(me.get('result') or {}).get('username', BOT_USERNAME)}",
+                'webhook': wh.get('result') or {},
+                'expectedWebhookUrl': f'{DEFAULT_WEB_APP_URL}/api/telegram/webhook',
+            })
             return
 
         # Auth guard
@@ -908,6 +947,10 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             if not allowed_geo:
                 conn.close()
                 log_audit(DB_PATH, username, role, 'GEOFENCE_BLOCKED', '/api/qr/scan', f'Payload={qr_payload} | {geo_msg}', self.client_address[0], 'blocked')
+                try:
+                    notify_qr_scan_event(DB_PATH, app_data, {'studentId': qr_payload, 'nameKh': qr_payload}, {}, blocked_geofence=True, error_msg=geo_msg, distance_m=dist_m)
+                except Exception:
+                    pass
                 self.serve_json({
                     'success': False,
                     'blockedByGeofence': True,
@@ -988,26 +1031,111 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 self.client_address[0], 'allowed',
             )
 
+            log_obj = {
+                'id': log_id,
+                'studentId': str(matched.get('id')),
+                'studentCode': str(matched.get('studentId', '')),
+                'studentName': str(matched.get('nameKh', '')),
+                'date': att_date,
+                'sessionKey': session_key,
+                'actionType': action_type,
+                'status': status,
+                'scanTime': scan_time,
+                'scanMethod': scan_method,
+                'distanceMeters': dist_m,
+                'geofenceVerified': bool(geo_enabled and allowed_geo),
+                'geofenceMessage': geo_msg,
+                'recordedBy': username,
+            }
+            try:
+                notify_qr_scan_event(DB_PATH, app_data, matched, log_obj, blocked_geofence=False)
+            except Exception:
+                pass
+
             self.serve_json({
                 'success': True,
-                'log': {
-                    'id': log_id,
-                    'studentId': str(matched.get('id')),
-                    'studentCode': str(matched.get('studentId', '')),
-                    'studentName': str(matched.get('nameKh', '')),
-                    'date': att_date,
-                    'sessionKey': session_key,
-                    'actionType': action_type,
-                    'status': status,
-                    'scanTime': scan_time,
-                    'scanMethod': scan_method,
-                    'distanceMeters': dist_m,
-                    'geofenceVerified': bool(geo_enabled and allowed_geo),
-                    'geofenceMessage': geo_msg,
-                    'recordedBy': username,
-                },
+                'log': log_obj,
                 'student': matched,
             })
+            return
+
+        elif path == '/api/telegram/webhook':
+            # Official Telegram Bot API Webhook endpoint (Vercel / HTTPS)
+            try:
+                result = handle_telegram_update(DB_PATH, json_data or {})
+                self.serve_json({'ok': True, 'handled': True, 'result': result})
+            except Exception as e:
+                self.serve_json({'ok': True, 'handled': False, 'error': str(e)})
+            return
+
+        elif path == '/api/telegram/setup-webhook':
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            webhook_url = (json_data.get('webhookUrl') or f'{DEFAULT_WEB_APP_URL}/api/telegram/webhook').strip()
+            override_token = (json_data.get('botToken') or '').strip()
+
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            conn.close()
+            if not user or user[0] not in ('superadmin', 'admin', 'director'):
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+
+            wh_res = telegram_api_call('setWebhook', {'url': webhook_url, 'drop_pending_updates': False}, token=override_token)
+            cmd_res = register_bot_commands(token=override_token)
+            self.serve_json({
+                'success': bool(wh_res.get('ok')),
+                'webhookUrl': webhook_url,
+                'webhookResult': wh_res,
+                'commandsResult': cmd_res,
+            })
+            return
+
+        elif path in ('/api/telegram/test', '/api/telegram/notify'):
+            username = json_data.get('username', '').strip()
+            password_hash = json_data.get('passwordHash', '')
+            chat_id = str(json_data.get('chatId') or '').strip()
+            override_token = (json_data.get('botToken') or '').strip()
+            report_type = (json_data.get('type') or 'today').strip()
+
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("SELECT role, app_data FROM classroom_users WHERE username = ? AND password_hash = ?", (username, password_hash))
+            user = cursor.fetchone()
+            conn.close()
+            if not user:
+                self.serve_json({'success': False, 'error': 'Unauthorized'}, 401)
+                return
+
+            if not chat_id:
+                self.serve_json({'success': False, 'error': 'សូមបញ្ចូល Telegram Chat ID ជាមុនសិន (វាយ /chatid ទៅកាន់ @sms_scan_bot)'}, 400)
+                return
+
+            try:
+                user_app_data = json.loads(user[1] or '{}')
+            except Exception:
+                user_app_data = {}
+
+            if path == '/api/telegram/test':
+                msg = (
+                    f"✅ <b>តេស្តការភ្ជាប់ Telegram Bot ជោគជ័យ!</b>\n"
+                    f"🏫 <b>{SYSTEM_NAME}</b> (@{BOT_USERNAME})\n"
+                    f"👤 ផ្ញើដោយ៖ <code>{username}</code>\n"
+                    f"🕒 ពេលវេលា៖ <code>{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</code>\n"
+                    f"🌐 {DEFAULT_WEB_APP_URL}"
+                )
+            elif report_type == 'rooms':
+                msg = build_rooms_summary_text(user_app_data)
+            else:
+                msg = build_today_summary_text(user_app_data)
+
+            res = send_telegram_message(chat_id, msg, token=override_token)
+            if res.get('ok'):
+                self.serve_json({'success': True, 'message': 'បានផ្ញើសារទៅ Telegram ដោយជោគជ័យ!', 'telegram': res})
+            else:
+                self.serve_json({'success': False, 'error': res.get('error', 'Telegram API error'), 'telegram': res}, 400)
             return
 
         elif path == '/api/qr/logs':
