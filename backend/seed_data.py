@@ -194,6 +194,8 @@ def build_default_admin_app_data() -> str:
     }
 
     app_data = {
+        "_updatedAt": 0,
+        "_isSeedData": True,
         "students": students,
         "droppedStudents": [],
         "addresses": ["ភ្នំពេញ", "កំពង់ចាម", "កណ្តាល", "សៀមរាប", "បាត់ដំបង"],

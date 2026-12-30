@@ -229,9 +229,22 @@ async function handleLogin() {
         const data = await res.json();
         if (res.ok && data.success) {
           saveAuth({ username, passwordHash, loggedIn: true, role: data.role, ownerId: data.ownerId || null, monitorName: data.monitorName || '' });
-          if (data.appData) appData = { ...getDefaultAppData(), ...data.appData }; // Merge to ensure all keys exist
-          lastServerSnapshot = JSON.stringify(data.appData || {}); // មូលដ្ឋាន​ប្រៀបធៀប​សម្រាប់ auto-sync
-          saveData(); // Save to local storage
+          let existingLocal = null;
+          try {
+            const rawLocal = localStorage.getItem(getStorageKey());
+            if (rawLocal) existingLocal = JSON.parse(rawLocal);
+          } catch (e) {}
+          const merged = resolveLocalVsServerData(existingLocal, data.appData);
+          appData = { ...getDefaultAppData(), ...(merged.data || {}) };
+          migrateAppData();
+          if (merged.winner === 'local') {
+            // Re-hydrate Vercel serverless /tmp instance with user's newer saved local data
+            lastServerSnapshot = JSON.stringify(appData);
+            saveData(true);
+          } else {
+            lastServerSnapshot = JSON.stringify(data.appData || {});
+            localStorage.setItem(getStorageKey(), JSON.stringify(appData));
+          }
           errEl.style.display = 'none';
           showToast('✅ ចូលដោយជោគជ័យ');
           enterApp();
@@ -399,7 +412,7 @@ function resetSchoolLogo() {
   showToast('បានត្រឡប់រូបសញ្ញាសាលាទៅលំនាំដើម');
 }
 
-function setTheme(themeName, keepCustom = false) {
+function setTheme(themeName, keepCustom = false, persist = false) {
   if (!THEMES[themeName]) themeName = 'classic';
   if (!keepCustom) {
     clearCustomColorVars();
@@ -407,6 +420,7 @@ function setTheme(themeName, keepCustom = false) {
     if (typeof appData !== 'undefined' && appData && appData.settings) {
       delete appData.settings.customColors;
       appData.settings.theme = themeName;
+      if (persist && typeof saveData === 'function') saveData();
     }
   }
   document.documentElement.setAttribute('data-theme', themeName);
@@ -728,12 +742,38 @@ function migrateAppData() {
   });
 }
 
+// Decide whether localStorage or incoming server appData is newer.
+// Prevents Vercel serverless cold-starts (ephemeral /tmp seed data) from ever overwriting saved user settings/data.
+function resolveLocalVsServerData(localData, serverData) {
+  if (!serverData || typeof serverData !== 'object' || Object.keys(serverData).length === 0) {
+    return { winner: localData ? 'local' : 'server', data: localData || serverData || {} };
+  }
+  if (!localData || typeof localData !== 'object' || Object.keys(localData).length === 0) {
+    return { winner: 'server', data: serverData };
+  }
+  const localTs = Number(localData._updatedAt || 0);
+  const serverTs = Number(serverData._updatedAt || 0);
+  const serverIsSeed = Boolean(serverData._isSeedData) || (serverTs === 0 && serverData.settings && serverData.settings.schoolName === 'វិទ្យាល័យស្តង់ដារ' && (serverData.students || []).some(s => s && s.id === 'STU_SMS_0001'));
+  const localIsSeed = Boolean(localData._isSeedData);
+
+  // Never let default cold-start seed data overwrite real user-modified local data
+  if (serverIsSeed && !localIsSeed && (localTs > 0 || (localData.settings && localData.settings.schoolName && localData.settings.schoolName !== 'វិទ្យាល័យស្តង់ដារ'))) {
+    return { winner: 'local', data: localData };
+  }
+  // If local timestamp is strictly newer than server timestamp, keep local and re-sync up
+  if (localTs > serverTs) {
+    return { winner: 'local', data: localData };
+  }
+  return { winner: 'server', data: serverData };
+}
+
 async function loadData() {
   try {
+    let localParsed = null;
     const saved = localStorage.getItem(getStorageKey());
     if (saved) {
-      const parsed = JSON.parse(saved);
-      appData = { ...appData, ...parsed };
+      localParsed = JSON.parse(saved);
+      appData = { ...getDefaultAppData(), ...localParsed };
       migrateAppData();
     }
     
@@ -753,13 +793,22 @@ async function loadData() {
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.appData) {
-          appData = { ...appData, ...data.appData };
-          migrateAppData();
           if (data.classes) {
             window.availableClassesList = data.classes;
           }
-          localStorage.setItem(getStorageKey(), JSON.stringify(appData));
-          lastServerSnapshot = JSON.stringify(data.appData); // មូលដ្ឋាន​ប្រៀបធៀប​សម្រាប់ auto-sync
+          const resolved = resolveLocalVsServerData(localParsed, data.appData);
+          if (resolved.winner === 'local') {
+            // Local data is newer (e.g., Vercel serverless cold-started) -> keep local and re-hydrate server
+            appData = { ...getDefaultAppData(), ...localParsed };
+            migrateAppData();
+            lastServerSnapshot = JSON.stringify(appData);
+            saveData(true);
+          } else {
+            appData = { ...getDefaultAppData(), ...data.appData };
+            migrateAppData();
+            localStorage.setItem(getStorageKey(), JSON.stringify(appData));
+            lastServerSnapshot = JSON.stringify(data.appData); // មូលដ្ឋាន​ប្រៀបធៀប​សម្រាប់ auto-sync
+          }
 
           if (data._id && !auth._id) {
             auth._id = data._id;
@@ -784,8 +833,12 @@ function getSubjectByName(name) {
 
 let isSaving = false;
 let needsSave = false;
-async function saveData() {
+async function saveData(preserveTimestamp = false) {
   try {
+    if (!preserveTimestamp || !appData._updatedAt) {
+      appData._updatedAt = Date.now();
+    }
+    delete appData._isSeedData;
     localStorage.setItem(getStorageKey(), JSON.stringify(appData));
     
     const auth = getAuth();
@@ -867,6 +920,13 @@ async function refreshFromServer(manual = false) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (data.success && data.appData) {
+      const resolved = resolveLocalVsServerData(appData, data.appData);
+      if (resolved.winner === 'local') {
+        // Server has older/reset cold-start data (e.g., Vercel /tmp reset) -> push local data back instead of overwriting UI!
+        saveData(true);
+        if (manual) showToast('✅ បានផ្ទុកទិន្នន័យរបស់អ្នកទៅ Server ឡើងវិញ');
+        return;
+      }
       const incomingSnapshot = JSON.stringify(data.appData);
       const changed = incomingSnapshot !== lastServerSnapshot;
       lastServerSnapshot = incomingSnapshot;
@@ -876,6 +936,7 @@ async function refreshFromServer(manual = false) {
         appData = { ...getDefaultAppData(), ...data.appData };
         migrateAppData();
         localStorage.setItem(getStorageKey(), JSON.stringify(appData));
+        updateSidebarLabels();
         const handler = routes[currentPage];
         if (handler) handler();
         showToast(manual ? '✅ ទិន្នន័យបានធ្វើបច្ចុប្បន្នភាព' : '🔄 មានទិន្នន័យថ្មី — បានធ្វើបច្ចុប្បន្នភាព');
@@ -8466,27 +8527,27 @@ function renderSettings() {
         <div class="card" style="margin: 0;">
         <h3 class="section-title"><i class="fas fa-palette official-icon" style="color:var(--accent);"></i>ជ្រើសរើស Theme ពណ៌សាលារៀន</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 12px;">
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'classic' ? 'active' : ''}" data-theme-val="classic" onclick="setTheme('classic')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'classic' ? 'active' : ''}" data-theme-val="classic" onclick="setTheme('classic', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #1E3A8A 50%, #3B82F6 50%);"></span>
             <span style="font-size:0.84rem;"><strong>ស្តង់ដារវិជ្ជាជីវៈ</strong></span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'modern' ? 'active' : ''}" data-theme-val="modern" onclick="setTheme('modern')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'modern' ? 'active' : ''}" data-theme-val="modern" onclick="setTheme('modern', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #0F766E 50%, #10B981 50%);"></span>
             <span style="font-size:0.84rem;"><strong>ទំនើបស្រស់ស្រាយ</strong></span>
           </div>
-          <div class="theme-option ${(document.documentElement.getAttribute('data-theme') === 'academic' || document.documentElement.getAttribute('data-theme') === 'warm') ? 'active' : ''}" data-theme-val="academic" onclick="setTheme('academic')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${(document.documentElement.getAttribute('data-theme') === 'academic' || document.documentElement.getAttribute('data-theme') === 'warm') ? 'active' : ''}" data-theme-val="academic" onclick="setTheme('academic', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #1E293B 50%, #3B6CA8 50%);"></span>
             <span style="font-size:0.84rem;"><strong>សិក្សាធិការថ្លៃថ្នូរ</strong></span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'forest' ? 'active' : ''}" data-theme-val="forest" onclick="setTheme('forest')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'forest' ? 'active' : ''}" data-theme-val="forest" onclick="setTheme('forest', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #1f3d2a 50%, #7ab590 50%);"></span>
             <span style="font-size:0.84rem;">បៃតងធម្មជាតិ</span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'coffee' ? 'active' : ''}" data-theme-val="coffee" onclick="setTheme('coffee')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'coffee' ? 'active' : ''}" data-theme-val="coffee" onclick="setTheme('coffee', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #3d2817 50%, #d4a87a 50%);"></span>
             <span style="font-size:0.84rem;">កាហ្វេកក់ក្ដៅ</span>
           </div>
-          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'dark' ? 'active' : ''}" data-theme-val="dark" onclick="setTheme('dark')" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
+          <div class="theme-option ${document.documentElement.getAttribute('data-theme') === 'dark' ? 'active' : ''}" data-theme-val="dark" onclick="setTheme('dark', false, true)" style="justify-content: flex-start; padding: 11px 12px; border: 1px solid var(--border);">
             <span class="theme-dot" style="background: linear-gradient(135deg, #12141a 50%, #5b9fde 50%);"></span>
             <span style="font-size:0.84rem;">ងងឹត (Dark)</span>
           </div>
@@ -8566,7 +8627,7 @@ function saveSettings() {
   appData.settings.teacherName = (data.get('teacherName') || '').trim();
   appData.settings.teacherGender = data.get('teacherGender') || 'ប្រុស';
   appData.settings.schoolName = (data.get('schoolName') || '').trim();
-  appData.settings.appTitle = (data.get('appTitle') || '').trim() || 'កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន';
+  appData.settings.appTitle = (data.get('appTitle') || '').trim() || 'SMS-Attendance';
   appData.settings.theme = document.documentElement.getAttribute('data-theme') || 'classic';
   appData.settings.departmentName = (data.get('departmentName') || '').trim();
   appData.settings.provinceName = (data.get('provinceName') || '').trim();
