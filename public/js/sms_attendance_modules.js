@@ -1257,6 +1257,405 @@
   }
 
   // ============================================================================
+  // 8. 200 KAMPONG CHAM STUDENTS (BY GRADE & ROOM) + ROOM FILTER ENHANCEMENT
+  // ============================================================================
+  const KPC_ROOMS = [
+    { grade: 'ថ្នាក់ទី ៧', className: '៧ក', room: 'បន្ទប់ A1', birthYear: 2013 },
+    { grade: 'ថ្នាក់ទី ៨', className: '៨ក', room: 'បន្ទប់ A2', birthYear: 2012 },
+    { grade: 'ថ្នាក់ទី ៩', className: '៩ក', room: 'បន្ទប់ A3', birthYear: 2011 },
+    { grade: 'ថ្នាក់ទី ១០', className: '១០ក', room: 'បន្ទប់ B1', birthYear: 2010 },
+    { grade: 'ថ្នាក់ទី ១០', className: '១០ខ', room: 'បន្ទប់ B2', birthYear: 2010 },
+    { grade: 'ថ្នាក់ទី ១១', className: '១១ក', room: 'បន្ទប់ C1', birthYear: 2009 },
+    { grade: 'ថ្នាក់ទី ១២', className: '១២ក', room: 'បន្ទប់ D1', birthYear: 2008 },
+    { grade: 'ថ្នាក់ទី ១២', className: '១២ខ', room: 'បន្ទប់ D2', birthYear: 2008 },
+  ];
+
+  const KPC_SCHOOLS = [
+    'អនុវិទ្យាល័យកំពង់ចាម',
+    'អនុវិទ្យាល័យស្គន់',
+    'អនុវិទ្យាល័យបាធាយ',
+    'អនុវិទ្យាល័យព្រៃឈរ',
+    'អនុវិទ្យាល័យកងមាស',
+    'អនុវិទ្យាល័យជើងព្រៃ',
+    'អនុវិទ្យាល័យចំការលើ',
+    'អនុវិទ្យាល័យស្រីសន្ធរ',
+    'វិទ្យាល័យព្រះសីហនុ កំពង់ចាម',
+    'វិទ្យាល័យហ៊ុនសែនកំពង់សៀម',
+  ];
+
+  const KPC_ADDRESSES = [
+    'សង្កាត់កំពង់ចាម ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម',
+    'សង្កាត់វាលវង់ ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម',
+    'សង្កាត់បឹងកុក ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម',
+    'សង្កាត់សំបួរមាស ក្រុងកំពង់ចាម ខេត្តកំពង់ចាម',
+    'ឃុំស្គន់ ស្រុកជើងព្រៃ ខេត្តកំពង់ចាម',
+    'ឃុំបាធាយ ស្រុកបាធាយ ខេត្តកំពង់ចាម',
+    'ឃុំព្រៃឈរ ស្រុកព្រៃឈរ ខេត្តកំពង់ចាម',
+    'ឃុំកងមាស ស្រុកកងមាស ខេត្តកំពង់ចាម',
+    'ឃុំកំពង់សៀម ស្រុកកំពង់សៀម ខេត្តកំពង់ចាម',
+    'ឃុំចំការលើ ស្រុកចំការលើ ខេត្តកំពង់ចាម',
+    'ឃុំស្រីសន្ធរ ស្រុកស្រីសន្ធរ ខេត្តកំពង់ចាម',
+    'ឃុំស្ទឹងត្រង់ ស្រុកស្ទឹងត្រង់ ខេត្តកំពង់ចាម',
+  ];
+
+  const KPC_SURNAMES = [
+    ['សុខ', 'Sok'], ['ចាន់', 'Chan'], ['លី', 'Ly'], ['កែវ', 'Keo'],
+    ['វ៉ាន់', 'Vann'], ['ហេង', 'Heng'], ['ស៊ុន', 'Sun'], ['ផាន់', 'Phan'],
+    ['គឹម', 'Kim'], ['ញ៉ែម', 'Nhem'], ['សែម', 'Sem'], ['ឈួន', 'Chhuon'],
+    ['មាស', 'Meas'], ['អ៊ុំ', 'Oum'], ['ប៉ុល', 'Pol'], ['ជ័យ', 'Chey'],
+    ['ទូច', 'Touch'], ['ពេជ្រ', 'Pich'], ['រស់', 'Ros'], ['ឡុង', 'Long'],
+  ];
+
+  const KPC_MALE = [
+    ['ដារ៉ា', 'Dara'], ['ម៉េងហួរ', 'Menghour'], ['រតនា', 'Ratana'], ['វិបុល', 'Vibol'],
+    ['សំណាង', 'Samnang'], ['ប៊ុនធឿន', 'Bunthoeun'], ['ពិសិដ្ឋ', 'Piseth'], ['សុវណ្ណ', 'Sovann'],
+    ['បញ្ញា', 'Panha'], ['រិទ្ធី', 'Rithy'], ['ចាន់ធឿន', 'Chanthoeun'], ['វីរៈ', 'Vireak'],
+    ['សុខុម', 'Sokhom'], ['ណារ៉ុង', 'Narong'], ['ភារម្យ', 'Phearom'],
+  ];
+
+  const KPC_FEMALE = [
+    ['សុខា', 'Sokha'], ['ស្រីនិច្ច', 'Sreynich'], ['ម៉ាលី', 'Maly'], ['ចន្ទ្រា', 'Chantra'],
+    ['សុភា', 'Sophea'], ['ដាណែត', 'Danet'], ['រស្មី', 'Reaksmey'], ['កញ្ញា', 'Kanha'],
+    ['ស្រីពេជ្រ', 'Sreypich'], ['ណារី', 'Nary'], ['សុខលី', 'Sokly'], ['ម៉ានីកា', 'Manika'],
+    ['ពិសី', 'Pisey'], ['សុជាតា', 'Socheata'], ['លីដា', 'Lida'],
+  ];
+
+  const KPC_JOBS = ['កសិករ', 'អាជីវករ', 'មន្ត្រីរាជការ', 'គ្រូបង្រៀន', 'បុគ្គលិកក្រុមហ៊ុន', 'ជាងសំណង់', 'គិលានុបដ្ឋាយិកា', 'មេផ្ទះ'];
+
+  function getRoomLabel(st) {
+    if (!st) return '១២ក · បន្ទប់ D1';
+    const cls = st.className || '១២ក';
+    const rm = st.room || 'បន្ទប់ D1';
+    return `${cls} · ${rm}`;
+  }
+
+  function populate200KampongChamStudents(manual = false) {
+    if (typeof appData === 'undefined' || !appData) return false;
+    if (!Array.isArray(appData.students)) appData.students = [];
+    if (!appData.settings) appData.settings = {};
+    if (!appData.exams) appData.exams = {};
+    if (!appData.attendance) appData.attendance = {};
+
+    const seedFlagKey = 'sms_kpc_200_seeded_v1';
+    if (!manual && (appData.students.length >= 200 || localStorage.getItem(seedFlagKey) === '1')) {
+      // Ensure every existing student has grade/className/room filled cleanly
+      let patched = false;
+      appData.students.forEach((st, idx) => {
+        if (!st.className || !st.room) {
+          const rm = KPC_ROOMS[idx % KPC_ROOMS.length];
+          st.grade = st.grade || rm.grade;
+          st.className = st.className || rm.className;
+          st.room = st.room || rm.room;
+          patched = true;
+        }
+      });
+      if (patched && typeof saveData === 'function') saveData();
+      return false;
+    }
+
+    // Preserve user's custom school name/logo/theme while setting Kampong Cham defaults
+    appData.settings.provinceName = 'ខេត្តកំពង់ចាម';
+    if (!appData.settings.geofence || (appData.settings.geofence.lat === 11.5564 && appData.settings.geofence.lng === 104.9282)) {
+      appData.settings.geofence = { enabled: true, lat: 11.9934, lng: 105.4635, radius: 150 };
+    }
+    appData.addresses = Array.from(new Set([...(appData.addresses || []), ...KPC_ADDRESSES]));
+
+    // Ensure existing students have Kampong Cham room assignments
+    const existingIds = new Set();
+    appData.students.forEach((st, i) => {
+      existingIds.add(String(st.studentId || '').trim());
+      if (!st.className || !st.room) {
+        const rm = KPC_ROOMS[i % KPC_ROOMS.length];
+        st.grade = st.grade || rm.grade;
+        st.className = st.className || rm.className;
+        st.room = st.room || rm.room;
+      }
+      if (!st.address || !String(st.address).includes('កំពង់ចាម')) {
+        st.address = KPC_ADDRESSES[i % KPC_ADDRESSES.length];
+      }
+      if (!st.fromSchool || String(st.fromSchool).length < 4) {
+        st.fromSchool = KPC_SCHOOLS[i % KPC_SCHOOLS.length];
+      }
+    });
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (!appData.attendance[todayIso]) appData.attendance[todayIso] = { morning: {}, afternoon: {} };
+    const subjects = Array.isArray(appData.subjects) && appData.subjects.length ? appData.subjects : [
+      { name: 'គណិតវិទ្យា', maxScore: 100, coefficient: 3 },
+      { name: 'ភាសាខ្មែរ', maxScore: 100, coefficient: 3 },
+      { name: 'ភាសាអង់គ្លេស', maxScore: 50, coefficient: 1 },
+      { name: 'រូបវិទ្យា', maxScore: 75, coefficient: 2 },
+      { name: 'គីមីវិទ្យា', maxScore: 75, coefficient: 2 },
+      { name: 'ជីវវិទ្យា', maxScore: 75, coefficient: 2 },
+    ];
+    if (!appData.subjects || !appData.subjects.length) appData.subjects = subjects;
+
+    let seq = 1;
+    while (appData.students.length < 200) {
+      let code = String(seq).padStart(4, '0');
+      while (existingIds.has(code)) {
+        seq++;
+        code = String(seq).padStart(4, '0');
+      }
+      existingIds.add(code);
+      const idx = appData.students.length;
+      const roomInfo = KPC_ROOMS[idx % KPC_ROOMS.length];
+      // Distribute evenly 25 per room across 0..199
+      const balancedRoom = KPC_ROOMS[Math.min(KPC_ROOMS.length - 1, Math.floor(idx / 25))];
+      const rm = balancedRoom || roomInfo;
+      const isFemale = idx % 2 === 1;
+      const sn = KPC_SURNAMES[idx % KPC_SURNAMES.length];
+      const gn = isFemale ? KPC_FEMALE[Math.floor(idx / 2) % KPC_FEMALE.length] : KPC_MALE[Math.floor(idx / 2) % KPC_MALE.length];
+      const month = String((idx % 12) + 1).padStart(2, '0');
+      const day = String(((idx * 3) % 27) + 1).padStart(2, '0');
+      const addr = KPC_ADDRESSES[idx % KPC_ADDRESSES.length];
+      const fromSchool = KPC_SCHOOLS[idx % KPC_SCHOOLS.length];
+      const fGn = KPC_MALE[(idx + 5) % KPC_MALE.length][0];
+      const mGn = KPC_FEMALE[(idx + 3) % KPC_FEMALE.length][0];
+      const mSn = KPC_SURNAMES[(idx + 7) % KPC_SURNAMES.length][0];
+      const pfx = ['012', '017', '089', '092', '096', '097', '088', '070'][idx % 8];
+      const p1 = String(100000 + ((idx * 4129) % 899999));
+      const p2 = String(100000 + ((idx * 6317) % 899999));
+      const sid = `STU_KPC_${code}`;
+
+      appData.students.push({
+        id: sid,
+        studentId: code,
+        nameKh: `${sn[0]} ${gn[0]}`,
+        nameEn: `${sn[1]} ${gn[1]}`,
+        gender: isFemale ? 'ស្រី' : 'ប្រុស',
+        dob: `${rm.birthYear}-${month}-${day}`,
+        grade: rm.grade,
+        className: rm.className,
+        room: rm.room,
+        fromSchool,
+        isRepeater: false,
+        address: addr,
+        photo: '',
+        parents: {
+          fatherName: `${sn[0]} ${fGn}`,
+          fatherJob: KPC_JOBS[idx % KPC_JOBS.length],
+          fatherPhone: `${pfx} ${p1.slice(0, 3)} ${p1.slice(3)}`,
+          motherName: `${mSn} ${mGn}`,
+          motherJob: KPC_JOBS[(idx + 3) % KPC_JOBS.length],
+          motherPhone: `${pfx} ${p2.slice(0, 3)} ${p2.slice(3)}`,
+          address: addr,
+        },
+      });
+
+      // Seed realistic sample exam scores & attendance for the student
+      if (!appData.exams[sid]) {
+        appData.exams[sid] = {};
+        const tier = 0.62 + ((idx * 17) % 35) / 100;
+        subjects.forEach((subj, sIdx) => {
+          const mx = Number(subj.maxScore) || 50;
+          const sc = Math.max(Math.round(mx * 0.45), Math.min(mx, Math.round(mx * tier) + (((idx + sIdx * 3) % 9) - 4)));
+          appData.exams[sid][subj.name] = { m1: sc, m2: Math.max(Math.round(mx * 0.4), sc - 1), m3: '', sem1: sc, m4: '', m5: '', m6: '', sem2: '' };
+        });
+      }
+      appData.attendance[todayIso].morning[sid] = idx % 19 === 5 ? 'late' : (idx % 37 === 6 ? 'absent' : 'present');
+      seq++;
+    }
+
+    try { localStorage.setItem(seedFlagKey, '1'); } catch (e) {}
+    if (typeof saveData === 'function') saveData();
+    if (typeof updateSidebarLabels === 'function') updateSidebarLabels();
+    if (manual && typeof showToast === 'function') {
+      showToast('✅ បានបញ្ចូលសិស្សគ្រប់ ២០០ នាក់ (ខេត្តកំពង់ចាម) តាមបន្ទប់ និងកម្រិតថ្នាក់ដោយជោគជ័យ!');
+    }
+    return true;
+  }
+
+  window.populate200KampongChamStudents = function () {
+    populate200KampongChamStudents(true);
+    if (typeof routes === 'object' && typeof routes['students-list'] === 'function') {
+      routes['students-list']();
+    }
+  };
+
+  // Enhance Students List table with Grade/Room column & interactive Room filter strip
+  let selectedRoomFilter = '';
+
+  function enhanceStudentsTableWithRooms() {
+    const table = document.getElementById('students-table');
+    if (!table) return;
+    const theadRow = table.querySelector('thead tr');
+    if (theadRow && !theadRow.querySelector('th[data-kpc-room]')) {
+      const genderTh = theadRow.children[5];
+      const th = document.createElement('th');
+      th.setAttribute('data-kpc-room', '1');
+      th.textContent = 'ថ្នាក់ / បន្ទប់';
+      if (genderTh && genderTh.nextSibling) {
+        theadRow.insertBefore(th, genderTh.nextSibling);
+      } else {
+        theadRow.appendChild(th);
+      }
+    }
+
+    // Map studentId -> student object for fast lookup
+    const byId = {};
+    (appData.students || []).forEach(st => { byId[String(st.studentId || '').trim()] = st; });
+
+    table.querySelectorAll('tbody tr').forEach(tr => {
+      if (tr.querySelector('td[data-kpc-room]') || tr.children.length < 6) return;
+      const idCell = tr.children[2];
+      const stId = idCell ? idCell.textContent.trim() : '';
+      const st = byId[stId];
+      const td = document.createElement('td');
+      td.setAttribute('data-kpc-room', '1');
+      td.innerHTML = `<span class="room-pill"><i class="fas fa-door-open" style="font-size:0.7rem;"></i>${escapeHtml(getRoomLabel(st))}</span>`;
+      const genderTd = tr.children[5];
+      if (genderTd && genderTd.nextSibling) {
+        tr.insertBefore(td, genderTd.nextSibling);
+      } else {
+        tr.appendChild(td);
+      }
+    });
+  }
+
+  function injectRoomFilterControls() {
+    const searchBar = document.querySelector('#main-content .search-bar, #main-content .filters-bar, #search-input')?.closest('div')?.parentElement;
+    const tableWrap = document.querySelector('#main-content .table-wrapper');
+    if (!tableWrap) return;
+
+    // Count students per room
+    const counts = {};
+    (appData.students || []).forEach(st => {
+      const lbl = getRoomLabel(st);
+      counts[lbl] = (counts[lbl] || 0) + 1;
+    });
+    const roomKeys = Object.keys(counts).sort((a, b) => a.localeCompare(b, 'km'));
+
+    // 1. Add Room Filter Select if not present
+    if (searchBar && !document.getElementById('filter-room-kpc')) {
+      const wrap = document.createElement('div');
+      wrap.style.position = 'relative';
+      wrap.innerHTML = `
+        <i class="fas fa-door-open" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none;font-size:0.85rem;"></i>
+        <select id="filter-room-kpc" style="padding-left:36px;">
+          <option value="">ថ្នាក់ / បន្ទប់ (ទាំងអស់ · ${(appData.students || []).length} នាក់)</option>
+          ${roomKeys.map(k => `<option value="${escapeHtml(k)}" ${selectedRoomFilter === k ? 'selected' : ''}>${escapeHtml(k)} (${counts[k]} នាក់)</option>`).join('')}
+        </select>`;
+      searchBar.appendChild(wrap);
+      const sel = document.getElementById('filter-room-kpc');
+      if (sel) {
+        sel.addEventListener('change', () => {
+          selectedRoomFilter = sel.value;
+          applyRoomFilterToStudents();
+        });
+      }
+    }
+
+    // 2. Add Interactive Room Summary Strip above table
+    let strip = document.getElementById('kpc-room-summary-strip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'kpc-room-summary-strip';
+      strip.className = 'room-summary-strip';
+      tableWrap.parentNode.insertBefore(strip, tableWrap);
+    }
+    const totalCount = (appData.students || []).length;
+    strip.innerHTML = `
+      <div class="room-summary-chip ${selectedRoomFilter === '' ? 'active' : ''}" data-room-chip="">
+        <div><div style="font-family:var(--font-moul);font-size:0.74rem;color:var(--accent-dark);">សិស្សសរុបគ្រប់ថ្នាក់</div><div style="font-size:0.75rem;color:var(--text-secondary);">ខេត្តកំពង់ចាម</div></div>
+        <strong style="font-size:1.05rem;color:var(--accent-dark);">${totalCount}</strong>
+      </div>
+      ${roomKeys.map(k => `
+        <div class="room-summary-chip ${selectedRoomFilter === k ? 'active' : ''}" data-room-chip="${escapeHtml(k)}">
+          <div><div style="font-family:var(--font-moul);font-size:0.72rem;color:var(--text-primary);">${escapeHtml(k.split(' · ')[0])}</div><div style="font-size:0.74rem;color:var(--text-secondary);">${escapeHtml(k.split(' · ')[1] || '')}</div></div>
+          <strong style="font-size:1rem;color:var(--accent);">${counts[k]}</strong>
+        </div>`).join('')}
+      ${totalCount < 200 ? `
+        <button type="button" class="btn btn-primary btn-sm" onclick="populate200KampongChamStudents()" style="height:100%;min-height:46px;font-weight:600;">
+          <i class="fas fa-users official-icon"></i>បំពេញគ្រប់ ២០០ នាក់
+        </button>` : ''}`;
+
+    strip.querySelectorAll('.room-summary-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        selectedRoomFilter = chip.getAttribute('data-room-chip') || '';
+        const sel = document.getElementById('filter-room-kpc');
+        if (sel) sel.value = selectedRoomFilter;
+        applyRoomFilterToStudents();
+      });
+    });
+  }
+
+  function applyRoomFilterToStudents() {
+    if (!selectedRoomFilter) {
+      if (typeof window._origFilterStudents === 'function') {
+        window._origFilterStudents(true);
+      }
+      injectRoomFilterControls();
+      enhanceStudentsTableWithRooms();
+      return;
+    }
+    const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+    const schoolF = document.getElementById('search-school')?.value || '';
+    const addrF = document.getElementById('search-address')?.value || '';
+    const genderF = document.getElementById('filter-gender')?.value || '';
+
+    const filtered = (appData.students || []).filter(s => {
+      if (getRoomLabel(s) !== selectedRoomFilter) return false;
+      if (genderF && s.gender !== genderF) return false;
+      if (schoolF && (s.fromSchool || '').trim() !== schoolF) return false;
+      if (addrF && (s.address || '').trim() !== addrF) return false;
+      if (q) {
+        const hay = `${s.studentId || ''} ${s.nameKh || ''} ${s.nameEn || ''} ${s.address || ''} ${s.fromSchool || ''} ${s.room || ''} ${s.className || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const table = document.getElementById('students-table');
+    if (table && typeof window.renderStudentsTableContent === 'function') {
+      table.innerHTML = window.renderStudentsTableContent(filtered, 0);
+      enhanceStudentsTableWithRooms();
+    }
+    const pag = document.getElementById('pagination-controls');
+    if (pag) pag.innerHTML = '';
+    const footer = document.getElementById('results-footer');
+    if (footer) {
+      const m = filtered.filter(s => s.gender === 'ប្រុស').length;
+      const f = filtered.filter(s => s.gender === 'ស្រី').length;
+      footer.innerHTML = `បង្ហាញ <strong>${filtered.length}</strong> នាក់ (${escapeHtml(selectedRoomFilter)} · ប្រុស ${m} នាក់ · ស្រី ${f} នាក់)`;
+    }
+    injectRoomFilterControls();
+  }
+
+  // Wrap filterStudents & renderStudentsTableContent seamlessly without modifying app.js
+  if (typeof window.filterStudents === 'function' && !window._origFilterStudents) {
+    window._origFilterStudents = window.filterStudents;
+    window.filterStudents = function (resetPage) {
+      if (selectedRoomFilter) {
+        applyRoomFilterToStudents();
+        return;
+      }
+      const res = window._origFilterStudents(resetPage);
+      enhanceStudentsTableWithRooms();
+      injectRoomFilterControls();
+      return res;
+    };
+  }
+
+  if (typeof window.renderStudentsTableContent === 'function' && !window._origRenderStudentsTableContent) {
+    window._origRenderStudentsTableContent = window.renderStudentsTableContent;
+    window.renderStudentsTableContent = function (list, startIndex) {
+      const html = window._origRenderStudentsTableContent(list, startIndex);
+      setTimeout(enhanceStudentsTableWithRooms, 0);
+      return html;
+    };
+  }
+
+  // Wrap enterApp so existing logged-in browser sessions automatically top up to 200 Kampong Cham students once
+  if (typeof window.enterApp === 'function' && !window._origEnterAppKpc) {
+    window._origEnterAppKpc = window.enterApp;
+    window.enterApp = function () {
+      populate200KampongChamStudents(false);
+      return window._origEnterAppKpc();
+    };
+  }
+
+  // ============================================================================
   // 7. REGISTER NEW ROUTES & CLEANUP CAMERA ON NAVIGATION
   // ============================================================================
   if (typeof routes === 'object' && routes) {
@@ -1271,10 +1670,27 @@
     window.navigate = function (page) {
       if (page !== 'attendance-qr') stopQrCameraIfRunning();
       ensureSmsDefaults();
-      return _origNavigate(page);
+      populate200KampongChamStudents(false);
+      if (page === 'students-list') selectedRoomFilter = '';
+      const out = _origNavigate(page);
+      if (page === 'students-list') {
+        setTimeout(() => {
+          injectRoomFilterControls();
+          enhanceStudentsTableWithRooms();
+        }, 30);
+      }
+      return out;
     };
   }
 
   // Run defaults once loaded
   ensureSmsDefaults();
+  setTimeout(() => {
+    if (typeof appData !== 'undefined' && appData && Array.isArray(appData.students) && appData.students.length > 0 && appData.students.length < 200) {
+      const changed = populate200KampongChamStudents(false);
+      if (changed && typeof currentPage === 'string' && typeof routes === 'object' && typeof routes[currentPage] === 'function') {
+        routes[currentPage]();
+      }
+    }
+  }, 900);
 })();
