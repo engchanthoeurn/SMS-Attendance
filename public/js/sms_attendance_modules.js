@@ -1767,16 +1767,18 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td><code>/start</code></td><td>បើកម៉ឺនុយដើម និងប៊ូតុងផ្ញើទីតាំង GPS សាលា</td><td>គ្រប់គ្នា</td></tr>
-              <tr><td><code>/student 0001</code></td><td>ស្វែងរកប្រវត្តិរូបសិស្សពេញលេញ (ថ្នាក់/បន្ទប់ · អាសយដ្ឋានក្រសួងមហាផ្ទៃ · អាណាព្យាបាល · វត្តមាន · ពិន្ទុ)</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
-              <tr><td><code>/score 0001</code></td><td>មើលតារាងភ្ជាប់វត្តមាន-ពិន្ទុប្រឡង MoEYS (បូក/ដក Δ · មធ្យមភាគ · និទ្ទេស A–F)</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
-              <tr><td><code>/scan 0001</code></td><td>ស្កេនវត្តមាន QR + ផ្ទៀងផ្ទាត់ GPS Haversine (ហាមស្កេនពីផ្ទះក្រៅ 150m)</td><td>គ្រូ / ប្រធានថ្នាក់</td></tr>
-              <tr><td><code>/today</code></td><td>របាយការណ៍វត្តមានសិស្សប្រចាំថ្ងៃ (មក · យឺត · ច្បាប់ · អវត្តមាន · ភាគរយ)</td><td>នាយក / គ្រូ</td></tr>
-              <tr><td><code>/rooms</code></td><td>ស្ថិតិសិស្សទាំង ២០០ នាក់ បែងចែកតាម ៨ បន្ទប់ (៧ក – ១២ខ)</td><td>នាយក / គ្រូ</td></tr>
-              <tr><td><code>/report</code></td><td>របាយការណ៍សង្ខេបស្តង់ដារក្រសួងអប់រំ (MoEYS)</td><td>នាយក / គ្រូ</td></tr>
-              <tr><td><code>/subscribe 0001</code></td><td>ចុះឈ្មោះទទួលសារដាស់តឿនភ្លាមៗរាល់ពេលសិស្ស 0001 ស្កេន QR ចូល/ចេញ</td><td>អាណាព្យាបាល</td></tr>
-              <tr><td><code>/subscribe ALL</code></td><td>ចុះឈ្មោះទទួលសារដាស់តឿនគ្រប់សិស្ស និងការលួចស្កេនក្រៅ GPS</td><td>នាយក / រដ្ឋបាល</td></tr>
-              <tr><td><code>/chatid</code></td><td>មើលលេខ Chat ID សម្រាប់ភ្ជាប់ជាមួយផ្ទាំង Web App នេះ</td><td>គ្រប់គ្នា</td></tr>
+              <tr><td><code>/start</code> · <code>/menu</code></td><td>បើកម៉ឺនុយប៊ូតុងគ្រប់មុខងារ និងប៊ូតុងផ្ញើទីតាំង GPS សាលា</td><td>គ្រប់គ្នា</td></tr>
+              <tr><td><code>/card 0001</code> · <code>/cards A1</code></td><td>ផលិតកាត QR សិស្សភ្លាមៗ (A4 Print HTML + Vector SVG QR) ឬព្រីន ១ បន្ទប់ពេញ (៩ កាត/A4)</td><td>គ្រូ / រដ្ឋបាល</td></tr>
+              <tr><td><code>/student 0001</code> · <code>/search ស្គន់</code></td><td>ស្វែងរកប្រវត្តិរូបសិស្សពេញលេញ (ថ្នាក់/បន្ទប់ · អាសយដ្ឋានក្រសួងមហាផ្ទៃ · អាណាព្យាបាល)</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
+              <tr><td><code>/list A1</code> · <code>/export A1</code></td><td>មើលបញ្ជីឈ្មោះសិស្សបែងចែកទំព័រ និងទាញជាឯកសារ Excel (.csv Khmer Unicode)</td><td>គ្រូ / នាយក</td></tr>
+              <tr><td><code>/score 0001</code> · <code>/bulletin 0001</code></td><td>ទាញពិន្ទុលម្អិត ១២ មុខវិជ្ជា + ចំណាត់ថ្នាក់ និងទាញព្រឹត្តិបត្រពិន្ទុផ្លូវការ A4</td><td>គ្រូ / អាណាព្យាបាល</td></tr>
+              <tr><td><code>/top</code> · <code>/scorelink</code> · <code>/subjects</code></td><td>តារាងកិត្តិយស Top 10, តារាងភ្ជាប់វត្តមាន-ពិន្ទុ (Excel) និងមេគុណក្រសួង ១២ មុខវិជ្ជា</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/scan 0001</code> · <code>/mark 0001 absent</code></td><td>ស្កេនវត្តមាន QR + GPS Geofencing 150m ឬស្រង់វត្តមានរហ័សពី Telegram</td><td>គ្រូ / ប្រធានថ្នាក់</td></tr>
+              <tr><td><code>/today</code> · <code>/absent</code> · <code>/rooms</code> · <code>/agestats</code></td><td>របាយការណ៍វត្តមានថ្ងៃនេះ, សិស្សអវត្តមាន + លេខទូរស័ព្ទអាណាព្យាបាល, ស្ថិតិ ៨ បន្ទប់ & អាយុ</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/report [month|quarter|semester|year]</code></td><td>ផលិត និងផ្ញើរបាយការណ៍ស្តង់ដារក្រសួង MoEYS (A4 Landscape HTML + Excel)</td><td>នាយក / គ្រូ</td></tr>
+              <tr><td><code>/addstudent</code> · <code>/geofence</code></td><td>បន្ថែមសិស្សថ្មី និងកំណត់រង្វង់ GPS សាលាផ្ទាល់តាម Telegram</td><td>រដ្ឋបាល / គ្រូ</td></tr>
+              <tr><td><code>/rbac</code> · <code>/audit</code> · <code>/backup</code></td><td>តារាងសិទ្ធិ RBAC (៥ តួនាទី × ១៨ សិទ្ធិ), កំណត់ត្រាសុវត្ថិភាព និងទាញ Backup JSON ពេញ</td><td>Super Admin / នាយក</td></tr>
+              <tr><td><code>/subscribe 0001</code> · <code>/chatid</code></td><td>ភ្ជាប់ទទួលសារដាស់តឿនអាណាព្យាបាលស្វ័យប្រវត្តិ និងមើលលេខ Chat ID</td><td>អាណាព្យាបាល / គ្រូ</td></tr>
             </tbody>
           </table>
         </div>
