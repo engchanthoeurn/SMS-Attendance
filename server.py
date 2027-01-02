@@ -1120,6 +1120,7 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 user_app_data = {}
 
+            custom_message = (json_data.get('customMessage') or '').strip()
             if path == '/api/telegram/test':
                 msg = (
                     f"✅ <b>តេស្តការភ្ជាប់ Telegram Bot ជោគជ័យ!</b>\n"
@@ -1128,6 +1129,8 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                     f"🕒 ពេលវេលា៖ <code>{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</code>\n"
                     f"🌐 {DEFAULT_WEB_APP_URL}"
                 )
+            elif custom_message:
+                msg = custom_message
             elif report_type == 'rooms':
                 msg = build_rooms_summary_text(user_app_data)
             else:

@@ -118,17 +118,51 @@
     return `<div class="tacteing-ornament" style="text-align:center;line-height:0;margin:${marginCss};"><img src="${base}/images/tacteing-divider.png" alt="Tacteing" style="width:${widthCss};max-width:65%;height:auto;display:inline-block;object-fit:contain;"></div>`;
   }
 
+  // Official Cambodian Administrative Document Top-Center National Header
+  function officialCenteredReportHeaderHtml(s, extraLeftLine = '') {
+    const dept = escapeHtml((s && s.departmentName) || 'មន្ទីរអប់រំ យុវជន និងកីឡា');
+    const prov = escapeHtml((s && s.provinceName) || 'ខេត្តកំពង់ចាម');
+    const school = escapeHtml((s && s.schoolName) || 'សាលារៀន');
+    return `
+      <div class="kh-nat-top" style="text-align:center;margin:0 auto 6px;">
+        <div class="kingdom" style="font-family:'Moul','Khmer OS Muol Light',serif;font-size:14px;font-weight:400;line-height:1.55;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+        <div class="motto" style="font-family:'Moul','Khmer OS Muol Light',serif;font-size:12px;font-weight:400;margin-top:1px;line-height:1.5;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        ${tacteingDividerHtml('105px', '3px auto 5px')}
+      </div>
+      <div class="kh-org-left" style="text-align:left;font-size:12px;line-height:1.65;margin-bottom:8px;">
+        <div>${dept} ${prov}</div>
+        <div style="font-weight:700;">${school}</div>
+        ${extraLeftLine ? `<div>${extraLeftLine}</div>` : ''}
+      </div>`;
+  }
+
+  window.smsTacteingDividerHtml = tacteingDividerHtml;
+  window.smsOfficialReportHeaderHtml = officialCenteredReportHeaderHtml;
+
   function normalizeTacteingInPrintHtml(rawHtml) {
     if (typeof rawHtml !== 'string' || !rawHtml) return rawHtml;
     let out = rawHtml;
     const isCard = out.includes('class="scard"') || out.includes('sc-div');
-    const divHtml = isCard ? tacteingDividerHtml('17mm', '0.5mm auto 0.5mm') : tacteingDividerHtml('105px', '3px auto 5px');
+    const divHtml = isCard ? tacteingDividerHtml('17mm', '0.4mm auto 0.5mm') : tacteingDividerHtml('105px', '3px auto 5px');
 
     // 1. Replace .sc-div / .tacteing / inline Tacteing font-family elements (e.g. c333 / 333 / ━━━◈━━━ / ៚)
     out = out.replace(/<(div|span|p)([^>]*class="[^"]*(?:tacteing|sc-div|motto-div|kh-div|ornament)[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
     out = out.replace(/<(div|span|p)([^>]*style="[^"]*tacteing[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
     // 2. Replace garbled Tacteing fallback characters right below ជាតិ សាសនា ព្រះមហាក្សត្រ
     out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ<\/(?:div|p|span|h\d)>)\s*<(div|p|span)[^>]*>\s*(?:[cC@]?3{2,6}|[៚~*\-_=━◈◆•·\s]{1,20})\s*<\/\2>/gi, `$1\n${divHtml}`);
+    // 3. If document has ជាតិ សាសនា ព្រះមហាក្សត្រ but still NO tacteing-divider.png, inject it immediately below!
+    if (out.includes('ជាតិ សាសនា ព្រះមហាក្សត្រ') && !out.includes('tacteing-divider.png')) {
+      out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ<\/(?:div|p|span|h\d)>)/i, `$1\n${divHtml}`);
+    }
+    // 4. For full A4 print reports (not 63x88mm ID cards), inject clean centered-top header script so Kingdom/Motto/Tacteing ALWAYS sits centered at top of the paper
+    if (!isCard && out.includes('ព្រះរាជាណាចក្រកម្ពុជា') && !out.includes('__smsCenteredNatHeader')) {
+      const centerScript = `<script id="__smsCenteredNatHeader">(function(){try{if(document.querySelector('.kh-nat-top'))return;var all=document.querySelectorAll('div,header,section,td,p');var kEl=null;for(var i=0;i<all.length;i++){if(all[i].children.length===0&&/ព្រះរាជាណាចក្រកម្ពុជា/.test(all[i].textContent||'')){kEl=all[i];break;}}if(!kEl)return;var box=kEl.parentElement;if(!box)return;if(box.tagName==='TD'){var tbl=box.closest('table');if(tbl&&tbl.parentNode){var wrap=document.createElement('div');wrap.className='kh-nat-top';wrap.style.cssText='text-align:center;margin:0 auto 6px;width:100%;';wrap.innerHTML=box.innerHTML;tbl.parentNode.insertBefore(wrap,tbl);box.innerHTML='';return;}}var row=box.parentElement;if(row){var cs=getComputedStyle(row);if(cs.display==='flex'||cs.display==='grid'){row.style.display='flex';row.style.flexDirection='column';row.style.alignItems='stretch';box.style.order='-1';box.style.width='100%';box.style.textAlign='center';box.style.margin='0 auto 6px';}else{box.style.float='none';box.style.width='100%';box.style.textAlign='center';box.style.margin='0 auto 6px';}}}catch(e){}})();<\/script>`;
+      if (out.includes('</body>')) {
+        out = out.replace('</body>', `${centerScript}</body>`);
+      } else {
+        out += centerScript;
+      }
+    }
     return out;
   }
 
@@ -778,37 +812,38 @@
     renderMoeysAttendanceReports();
   };
 
-  window.smsBuildMoeysReportRows = function (periodType, periodValue, qrLogs) {
+  window.smsBuildMoeysReportRows = function (periodType, periodValue, qrLogs, classFilter = '') {
     const range = getDateRangeForPeriod(periodType, periodValue);
-    const students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    let students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    if (classFilter) {
+      students = students.filter(st => getRoomLabel(st) === classFilter);
+    }
     const rows = students.map((st, idx) => {
       const stats = computeStudentAttendanceStats(st.id, range.start, range.end, qrLogs);
       return { index: idx + 1, student: st, ...stats };
     });
-    return { range, rows };
+    return { range, rows, classFilter };
   };
 
   window.smsPrintMoeysAttendanceReport = async function () {
     const val = document.getElementById('moeys-period-val')?.value || '';
+    const clsFilter = document.getElementById('moeys-class-filter')?.value || '';
     const logs = await fetchServerQrLogs('');
-    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs, clsFilter);
     const s = appData.settings || {};
     const html = `<!DOCTYPE html><html lang="km"><head><meta charset="UTF-8">
       <title>របាយការណ៍វត្តមានផ្លូវការ — ${escapeHtml(range.label)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
       <style>
         body{font-family:'Siemreap','Noto Sans Khmer',sans-serif;color:#111;margin:0;padding:18px;background:#f4f6f9;}
-        .doc{max-width:297mm;margin:0 auto;background:#fff;padding:16mm 14mm;box-shadow:0 2px 16px rgba(0,0,0,.12);}
-        .head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;font-size:12.5px;}
-        .kingdom{font-family:'Moul',serif;font-size:14px;text-align:center;}
-        .motto{font-family:'Moul',serif;font-size:12px;text-align:center;margin-top:2px;}
-        h2{font-family:'Moul',serif;text-align:center;font-size:15px;margin:10px 0 4px;color:#1E3A8A;}
-        .sub{text-align:center;font-size:12.5px;margin-bottom:14px;}
+        .doc{max-width:297mm;margin:0 auto;background:#fff;padding:14mm;box-shadow:0 2px 16px rgba(0,0,0,.12);}
+        h2{font-family:'Moul',serif;font-weight:400;text-align:center;font-size:15px;margin:6px 0 4px;color:#1E3A8A;}
+        .sub{text-align:center;font-size:12.5px;margin-bottom:12px;}
         table{width:100%;border-collapse:collapse;font-size:12px;}
         th,td{border:1px solid #334155;padding:6px 7px;text-align:center;}
-        th{background:#EFF6FF;color:#1E3A8A;font-weight:700;}
+        th{background:#EFF6FF;color:#1E3A8A;font-family:'Moul',serif;font-weight:400;font-size:11px;}
         td.left{text-align:left;}
-        .signs{display:flex;justify-content:space-between;margin-top:28px;font-size:12.5px;text-align:center;}
+        .signs{display:flex;justify-content:space-between;margin-top:26px;font-size:12.5px;text-align:center;}
         .sign-box{width:40%;}
         .print-bar{text-align:center;margin-bottom:12px;}
         .print-bar button{background:#1E3A8A;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:700;}
@@ -816,24 +851,13 @@
       </style></head><body>
       <div class="print-bar"><button onclick="window.print()">ព្រីន / រក្សាជា PDF (A4 Landscape)</button></div>
       <div class="doc">
-        <div class="head">
-          <div>
-            <div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')} ${escapeHtml(s.provinceName || '')}</div>
-            <div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div>
-            <div>ប្រព័ន្ធ៖ SMS-Attendance</div>
-          </div>
-          <div>
-            <div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
-            <div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            ${tacteingDividerHtml('105px', '3px auto 4px')}
-          </div>
-        </div>
+        ${officialCenteredReportHeaderHtml(s, `ប្រព័ន្ធ៖ SMS-Attendance · ថ្នាក់៖ ${escapeHtml(clsFilter || 'គ្រប់ថ្នាក់ទាំងអស់')}`)}
         <h2>របាយការណ៍បូកសរុបវត្តមានសិស្ស (${escapeHtml(range.label)})</h2>
-        <div class="sub">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · ឆ្នាំសិក្សា ${escapeHtml(s.schoolYear || '—')} · សិស្សសរុប ${toKhmerNum2(rows.length)} នាក់</div>
+        <div class="sub">ថ្នាក់៖ ${escapeHtml(clsFilter || 'គ្រប់ថ្នាក់ទាំងអស់')} · ឆ្នាំសិក្សា ${escapeHtml(s.schoolYear || '—')} · សិស្សសរុប ${toKhmerNum2(rows.length)} នាក់</div>
         <table>
           <thead>
             <tr>
-              <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+              <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th><th>ថ្នាក់/បន្ទប់</th>
               <th>មកទាន់ម៉ោង</th><th>ចូលក្រោយម៉ោង</th><th>ចេញមុនម៉ោង</th>
               <th>សុំច្បាប់ (P)</th><th>គ្មានច្បាប់ (A)</th><th>អត្រាវត្តមាន (%)</th><th>បូក/ដកពិន្ទុ</th>
             </tr>
@@ -845,6 +869,7 @@
                 <td>${escapeHtml(r.student.studentId || r.student.id)}</td>
                 <td class="left">${escapeHtml(r.student.nameKh || '')}</td>
                 <td>${escapeHtml(r.student.gender || '')}</td>
+                <td>${escapeHtml(getRoomLabel(r.student))}</td>
                 <td>${r.present}</td><td>${r.late}</td><td>${r.earlyLeave}</td>
                 <td>${r.permission}</td><td style="color:#B91C1C;font-weight:700;">${r.absent}</td>
                 <td><strong>${r.rate}%</strong></td>
@@ -872,13 +897,15 @@
   window.smsExportMoeysAttendanceExcel = async function () {
     if (typeof XLSX === 'undefined') { showToast('មិនមាន SheetJS ទេ', true); return; }
     const val = document.getElementById('moeys-period-val')?.value || '';
+    const clsFilter = document.getElementById('moeys-class-filter')?.value || '';
     const logs = await fetchServerQrLogs('');
-    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs, clsFilter);
     const sheetRows = rows.map(r => ({
       'ល.រ': r.index,
       'អត្តលេខ': r.student.studentId || r.student.id,
       'គោត្តនាម-នាម': r.student.nameKh || '',
       'ភេទ': r.student.gender || '',
+      'ថ្នាក់/បន្ទប់': getRoomLabel(r.student),
       'មកទាន់ម៉ោង': r.present,
       'ចូលក្រោយម៉ោង': r.late,
       'ចេញមុនម៉ោង': r.earlyLeave,
@@ -897,10 +924,12 @@
   async function refreshMoeysReportTable() {
     const tbody = document.getElementById('moeys-report-tbody');
     const summaryEl = document.getElementById('moeys-report-summary');
+    const classBreakdownEl = document.getElementById('moeys-class-breakdown');
     if (!tbody) return;
     const val = document.getElementById('moeys-period-val')?.value || '';
+    const clsFilter = document.getElementById('moeys-class-filter')?.value || '';
     const logs = await fetchServerQrLogs('');
-    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs);
+    const { range, rows } = window.smsBuildMoeysReportRows(_moeysReportTab, val, logs, clsFilter);
 
     const sumP = rows.reduce((a, b) => a + b.present, 0);
     const sumL = rows.reduce((a, b) => a + b.late, 0);
@@ -910,6 +939,7 @@
     if (summaryEl) {
       summaryEl.innerHTML = `
         <span style="padding:5px 12px;border-radius:8px;background:#EFF6FF;color:#1E3A8A;font-weight:600;"><i class="fas fa-calendar official-icon"></i>${escapeHtml(range.label)}</span>
+        <span style="padding:5px 12px;border-radius:8px;background:#F5F3FF;color:#5B21B6;font-weight:600;"><i class="fas fa-door-open official-icon"></i>${escapeHtml(clsFilter || 'គ្រប់ថ្នាក់ទាំងអស់')} (${rows.length} នាក់)</span>
         <span style="padding:5px 12px;border-radius:8px;background:#ECFDF5;color:#065F46;">មកទាន់ម៉ោង៖ <strong>${sumP}</strong></span>
         <span style="padding:5px 12px;border-radius:8px;background:#FFFBEB;color:#92400E;">ចូលយឺត៖ <strong>${sumL}</strong></span>
         <span style="padding:5px 12px;border-radius:8px;background:#FEF2F2;color:#991B1B;">ចេញមុន៖ <strong>${sumE}</strong></span>
@@ -917,8 +947,66 @@
         <span style="padding:5px 12px;border-radius:8px;background:#FEF2F2;color:#991B1B;">គ្មានច្បាប់៖ <strong>${sumAbs}</strong></span>`;
     }
 
+    // Build Per-Class Attendance Breakdown Table
+    if (classBreakdownEl) {
+      const grp = {};
+      rows.forEach(r => {
+        const lbl = getRoomLabel(r.student);
+        if (!grp[lbl]) grp[lbl] = { label: lbl, total: 0, male: 0, female: 0, present: 0, late: 0, earlyLeave: 0, permission: 0, absent: 0 };
+        grp[lbl].total++;
+        if (r.student.gender === 'ស្រី') grp[lbl].female++;
+        else grp[lbl].male++;
+        grp[lbl].present += r.present;
+        grp[lbl].late += r.late;
+        grp[lbl].earlyLeave += r.earlyLeave;
+        grp[lbl].permission += r.permission;
+        grp[lbl].absent += r.absent;
+      });
+      const classStats = Object.values(grp).sort((a, b) => compareClassLabels(a.label, b.label));
+      if (classStats.length > 0) {
+        classBreakdownEl.style.display = 'block';
+        classBreakdownEl.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <h3 class="section-title" style="margin:0;"><i class="fas fa-layer-group official-icon" style="color:var(--accent);"></i>សង្ខេបវត្តមានតាមថ្នាក់រៀន (${classStats.length} ថ្នាក់)</h3>
+            ${clsFilter ? `<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('moeys-class-filter').value='';window.smsRefreshMoeysReport();"><i class="fas fa-rotate-left official-icon"></i>បង្ហាញគ្រប់ថ្នាក់</button>` : ''}
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ល.រ</th><th>ថ្នាក់ / បន្ទប់</th><th>សិស្សសរុប</th><th>ប្រុស</th><th>ស្រី</th>
+                  <th>មកទាន់ម៉ោង</th><th>ចូលយឺត</th><th>សុំច្បាប់ (P)</th><th>គ្មានច្បាប់ (A)</th><th>អត្រាវត្តមាន</th><th>សកម្មភាព</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${classStats.map((c, idx) => {
+                  const denom = c.present + c.late + c.permission + c.absent;
+                  const rate = denom > 0 ? Math.round(((c.present + c.late) / denom) * 1000) / 10 : 100;
+                  return `
+                    <tr>
+                      <td>${idx + 1}</td>
+                      <td style="text-align:left;font-weight:700;"><i class="fas fa-door-open official-icon" style="color:var(--accent);"></i>${escapeHtml(c.label)}</td>
+                      <td><strong>${c.total}</strong></td>
+                      <td>${c.male}</td>
+                      <td>${c.female}</td>
+                      <td style="color:var(--success);font-weight:600;">${c.present}</td>
+                      <td style="color:#B45309;font-weight:600;">${c.late}</td>
+                      <td style="color:#0369A1;font-weight:600;">${c.permission}</td>
+                      <td style="color:var(--danger);font-weight:700;">${c.absent}</td>
+                      <td><strong style="color:${rate >= 90 ? 'var(--success)' : rate >= 75 ? 'var(--accent)' : 'var(--danger)'};">${rate}%</strong></td>
+                      <td><button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('moeys-class-filter').value='${escapeHtml(c.label).replace(/'/g, "\\'")}';window.smsRefreshMoeysReport();"><i class="fas fa-filter official-icon"></i>ត្រងថ្នាក់នេះ</button></td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        classBreakdownEl.style.display = 'none';
+      }
+    }
+
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្សក្នុងថ្នាក់</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្សក្នុងថ្នាក់</td></tr>`;
       return;
     }
 
@@ -930,6 +1018,7 @@
         <td><strong>${escapeHtml(r.student.studentId || r.student.id)}</strong></td>
         <td style="text-align:left;font-weight:600;">${escapeHtml(r.student.nameKh || '')}</td>
         <td>${escapeHtml(r.student.gender || '')}</td>
+        <td><span class="room-pill">${escapeHtml(getRoomLabel(r.student))}</span></td>
         <td style="color:var(--success);font-weight:600;">${r.present}</td>
         <td style="color:#B45309;font-weight:600;">${r.late}</td>
         <td style="color:#B91C1C;font-weight:600;">${r.earlyLeave}</td>
@@ -948,6 +1037,7 @@
     ensureSmsDefaults();
     const yr = new Date().getFullYear();
     const ym = `${yr}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const classLabels = getAllClassLabels();
 
     let selectorHtml = '';
     if (_moeysReportTab === 'month') {
@@ -986,7 +1076,7 @@
         </div>
       </div>
 
-      <div class="shell-card" style="margin-bottom:18px;">
+      <div class="shell-card" style="margin-bottom:16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${tabBtn('month', 'ប្រចាំខែ', 'fa-calendar-day')}
@@ -994,23 +1084,32 @@
             ${tabBtn('semester', 'ប្រចាំឆមាស', 'fa-calendar-days')}
             ${tabBtn('year', 'ប្រចាំឆ្នាំ', 'fa-calendar')}
           </div>
-          <div>${selectorHtml}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="moeys-class-filter" onchange="window.smsRefreshMoeysReport()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);font-family:inherit;">
+              <option value="">គ្រប់ថ្នាក់ទាំងអស់ (${classLabels.length} ថ្នាក់)</option>
+              ${classLabels.map(lbl => `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)}</option>`).join('')}
+            </select>
+            ${selectorHtml}
+          </div>
         </div>
         <div id="moeys-report-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:0.84rem;"></div>
       </div>
 
+      <div id="moeys-class-breakdown" class="shell-card" style="margin-bottom:16px;"></div>
+
       <div class="shell-card">
+        <h3 class="section-title" style="margin-bottom:10px;"><i class="fas fa-table-list official-icon" style="color:var(--accent);"></i>បញ្ជីលម្អិតវត្តមានសិស្សម្នាក់ៗ</h3>
         <div class="table-wrapper">
           <table>
             <thead>
               <tr>
-                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th><th>ថ្នាក់ / បន្ទប់</th>
                 <th>មកទាន់ម៉ោង</th><th>ចូលក្រោយម៉ោង</th><th>ចេញមុនម៉ោង</th>
                 <th>សុំច្បាប់ (P)</th><th>គ្មានច្បាប់ (A)</th><th>អត្រាវត្តមាន</th><th>បូក/ដកពិន្ទុ</th>
               </tr>
             </thead>
             <tbody id="moeys-report-tbody">
-              <tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
+              <tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1064,6 +1163,7 @@
     ensureSmsDefaults();
     const periodKey = document.getElementById('asl-exam-period')?.value || 'm1';
     const attMonth = document.getElementById('asl-att-month')?.value || '';
+    const classFilter = document.getElementById('asl-class-filter')?.value || '';
     const logs = await fetchServerQrLogs(attMonth);
     const start = attMonth ? `${attMonth}-01` : '';
     const end = attMonth ? `${attMonth}-31` : '';
@@ -1071,7 +1171,10 @@
     const totalCoef = typeof getExaminedCoef === 'function' ? getExaminedCoef(appData.subjects || [], periodKey) : 0;
     const effectiveCoef = totalCoef > 0 ? totalCoef : (appData.subjects || []).reduce((a, s) => a + parseFloat(s.coefficient || 1), 0) || 1;
 
-    const students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    let students = typeof sortStudentsByName === 'function' ? sortStudentsByName(appData.students || []) : (appData.students || []);
+    if (classFilter) {
+      students = students.filter(st => getRoomLabel(st) === classFilter);
+    }
     const rows = students.map(st => {
       const raw = getStudentRawExamTotal(st.id, periodKey);
       const att = computeStudentAttendanceStats(st.id, start, end, logs);
@@ -1092,7 +1195,7 @@
       rankMap[x.student.id] = rnk;
     });
     rows.forEach(x => { x.rank = rankMap[x.student.id]; });
-    return { periodKey, attMonth, effectiveCoef, rows };
+    return { periodKey, attMonth, classFilter, effectiveCoef, rows };
   }
 
   async function refreshAttendanceScoreLinkTable() {
@@ -1100,7 +1203,7 @@
     if (!tbody) return;
     const { rows } = await computeAttendanceScoreRows();
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្ស</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text-secondary);"><i class="fas fa-users official-icon"></i>មិនទាន់មានសិស្ស</td></tr>`;
       return;
     }
     tbody.innerHTML = rows
@@ -1111,6 +1214,7 @@
         <td><strong>${escapeHtml(r.student.studentId || r.student.id)}</strong></td>
         <td style="text-align:left;font-weight:600;">${escapeHtml(r.student.nameKh || '')}</td>
         <td>${escapeHtml(r.student.gender || '')}</td>
+        <td><span class="room-pill">${escapeHtml(getRoomLabel(r.student))}</span></td>
         <td>${r.rawTotal.toFixed(2)}</td>
         <td style="color:var(--danger);font-weight:700;">${r.att.absent}</td>
         <td style="color:#0369A1;">${r.att.permission}</td>
@@ -1127,7 +1231,7 @@
   window.smsRefreshAttendanceScoreLink = refreshAttendanceScoreLinkTable;
 
   window.smsPrintAttendanceScoreLink = async function () {
-    const { periodKey, attMonth, effectiveCoef, rows } = await computeAttendanceScoreRows();
+    const { periodKey, attMonth, classFilter, effectiveCoef, rows } = await computeAttendanceScoreRows();
     const s = appData.settings || {};
     const html = `<!DOCTYPE html><html lang="km"><head><meta charset="UTF-8">
       <title>តារាងភ្ជាប់វត្តមាន និងពិន្ទុសិស្ស — SMS-Attendance</title>
@@ -1135,12 +1239,10 @@
       <style>
         body{font-family:'Siemreap','Noto Sans Khmer',sans-serif;margin:0;padding:18px;background:#f4f6f9;color:#111;}
         .doc{max-width:297mm;margin:0 auto;background:#fff;padding:14mm;box-shadow:0 2px 16px rgba(0,0,0,.12);}
-        .head{display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px;}
-        .kingdom,.motto{font-family:'Moul',serif;text-align:center;}
-        h2{font-family:'Moul',serif;text-align:center;color:#1E3A8A;font-size:15px;margin:8px 0 4px;}
+        h2{font-family:'Moul',serif;font-weight:400;text-align:center;color:#1E3A8A;font-size:15px;margin:6px 0 4px;}
         table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
         th,td{border:1px solid #334155;padding:6px;text-align:center;}
-        th{background:#EFF6FF;color:#1E3A8A;}
+        th{background:#EFF6FF;color:#1E3A8A;font-family:'Moul',serif;font-weight:400;font-size:11px;}
         td.left{text-align:left;}
         .print-bar{text-align:center;margin-bottom:10px;}
         .print-bar button{background:#1E3A8A;color:#fff;border:none;padding:8px 18px;border-radius:8px;cursor:pointer;font-weight:700;font-family:inherit;}
@@ -1148,12 +1250,9 @@
       </style></head><body>
       <div class="print-bar"><button onclick="window.print()">ព្រីន / រក្សាជា PDF</button></div>
       <div class="doc">
-        <div class="head">
-          <div><div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')}</div><div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div></div>
-          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${tacteingDividerHtml('105px', '3px auto 4px')}</div>
-        </div>
+        ${officialCenteredReportHeaderHtml(s, `ថ្នាក់៖ ${escapeHtml(classFilter || 'គ្រប់ថ្នាក់ទាំងអស់')}`)}
         <h2>តារាងពិន្ទុប្រឡងភ្ជាប់ជាមួយវត្តមានសិស្ស (MoEYS Standard)</h2>
-        <div style="text-align:center;font-size:12px;">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · វគ្គពិន្ទុ៖ ${escapeHtml(periodKey)} · ខែវត្តមាន៖ ${escapeHtml(attMonth || 'សរុបទាំងអស់')} · មេគុណសរុប៖ ${effectiveCoef}</div>
+        <div style="text-align:center;font-size:12px;">ថ្នាក់៖ ${escapeHtml(classFilter || 'គ្រប់ថ្នាក់ទាំងអស់')} · វគ្គពិន្ទុ៖ ${escapeHtml(periodKey)} · ខែវត្តមាន៖ ${escapeHtml(attMonth || 'សរុបទាំងអស់')} · មេគុណសរុប៖ ${effectiveCoef}</div>
         <table>
           <thead><tr><th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th><th>ពិន្ទុប្រឡងដើម</th><th>គ្មានច្បាប់</th><th>សុំច្បាប់</th><th>យឺត/ចេញមុន</th><th>បូក/ដកវត្តមាន</th><th>ពិន្ទុចុងក្រោយ</th><th>មធ្យមភាគ</th><th>និទ្ទេស & ចំណាត់ថ្នាក់</th></tr></thead>
           <tbody>
@@ -1201,6 +1300,10 @@
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <select id="asl-class-filter" onchange="window.smsRefreshAttendanceScoreLink()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);font-family:inherit;">
+              <option value="">គ្រប់ថ្នាក់ទាំងអស់</option>
+              ${getAllClassLabels().map(lbl => `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)}</option>`).join('')}
+            </select>
             <select id="asl-exam-period" onchange="window.smsRefreshAttendanceScoreLink()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">${periodOpts}</select>
             <input type="month" id="asl-att-month" value="" onchange="window.smsRefreshAttendanceScoreLink()" title="ទុកទទេ = គិតវត្តមានសរុបទាំងអស់" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);">
             <span style="font-size:0.78rem;color:var(--text-secondary);">(ទុកប្រអប់ខែទទេ = គិតវត្តមានសរុបទាំងអស់)</span>
@@ -1214,13 +1317,13 @@
           <table>
             <thead>
               <tr>
-                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th>
+                <th>ល.រ</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>ភេទ</th><th>ថ្នាក់ / បន្ទប់</th>
                 <th>ពិន្ទុប្រឡងដើម</th><th>គ្មានច្បាប់ (A)</th><th>សុំច្បាប់ (P)</th><th>យឺត/ចេញមុន</th>
                 <th>បូក/ដកវត្តមាន (±)</th><th>ពិន្ទុចុងក្រោយ</th><th>មធ្យមភាគ</th><th>និទ្ទេស & ចំណាត់ថ្នាក់</th>
               </tr>
             </thead>
             <tbody id="asl-tbody">
-              <tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
+              <tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text-secondary);">កំពុងគណនា...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1394,6 +1497,47 @@
     const rm = st.room || 'បន្ទប់ D1';
     return `${cls} · ${rm}`;
   }
+
+  function khmerDigitsToInt(str) {
+    const kh = '០១២៣៤៥៦៧៨៩';
+    const s = String(str || '').replace(/[០-៩]/g, c => String(kh.indexOf(c)));
+    const m = s.match(/\d+/);
+    return m ? parseInt(m[0], 10) : 99;
+  }
+
+  function compareClassLabels(a, b) {
+    const na = khmerDigitsToInt(a);
+    const nb = khmerDigitsToInt(b);
+    if (na !== nb) return na - nb;
+    return String(a).localeCompare(String(b), 'km');
+  }
+
+  function getAllClassLabels() {
+    const set = new Set();
+    if (typeof appData !== 'undefined' && appData) {
+      if (Array.isArray(appData.classrooms)) {
+        appData.classrooms.forEach(c => {
+          if (c && (c.className || c.room)) {
+            set.add(`${c.className || ''} · ${c.room || ''}`.replace(/^\s*·\s*|\s*·\s*$/g, ''));
+          }
+        });
+      }
+      if (Array.isArray(appData.students)) {
+        appData.students.forEach(st => set.add(getRoomLabel(st)));
+      }
+    }
+    if (set.size === 0) {
+      KPC_ROOMS.forEach(r => set.add(`${r.className} · ${r.room}`));
+    }
+    return Array.from(set).sort(compareClassLabels);
+  }
+
+  window.smsGetRoomLabel = getRoomLabel;
+  window.smsGetAllClassLabels = getAllClassLabels;
+  window.smsCompareClassLabels = compareClassLabels;
+  window.smsKpcRooms = KPC_ROOMS;
+  window.smsKpcAddresses = KPC_ADDRESSES;
+  window.smsKpcSchools = KPC_SCHOOLS;
 
   function populate200KampongChamStudents(manual = false) {
     if (typeof appData === 'undefined' || !appData) return false;
@@ -1959,8 +2103,14 @@
     const attendedToday = presentToday + lateToday;
     const attRate = total > 0 ? Math.round((attendedToday / total) * 1000) / 10 : 0;
 
-    // Group by classroom (8 rooms)
+    // Group by classroom (including empty custom classrooms)
     const roomMap = {};
+    if (Array.isArray(appData.classrooms)) {
+      appData.classrooms.forEach(c => {
+        const key = `${c.className || ''} · ${c.room || ''}`.replace(/^\s*·\s*|\s*·\s*$/g, '');
+        if (key && !roomMap[key]) roomMap[key] = { label: key, total: 0, present: 0, absent: 0 };
+      });
+    }
     students.forEach(st => {
       const key = getRoomLabel(st);
       if (!roomMap[key]) roomMap[key] = { label: key, total: 0, present: 0, absent: 0 };
@@ -1969,7 +2119,7 @@
       if (status === 'present' || status === 'late' || status === 'checkout') roomMap[key].present++;
       else if (status === 'absent') roomMap[key].absent++;
     });
-    const roomList = Object.values(roomMap).sort((a, b) => a.label.localeCompare(b.label, 'km'));
+    const roomList = Object.values(roomMap).sort((a, b) => compareClassLabels(a.label, b.label));
 
     // Weekly attendance chart (last 6 school days)
     const khDays = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហ', 'សុក្រ', 'សៅរ៍'];
@@ -2036,33 +2186,33 @@
 
     const renderWatchList = (list) => {
       if (!list.length) {
-        return `<div style="text-align:center;padding:18px 8px;color:var(--text-secondary);font-size:0.86rem;"><i class="fas fa-circle-check official-icon" style="color:var(--success);"></i>មិនមានសិស្សអវត្តមានលើស ៣ ដងឡើយ</div>`;
+        return `<div style="text-align:center;padding:8px 4px;color:var(--text-secondary);font-size:0.78rem;"><i class="fas fa-circle-check official-icon" style="color:var(--success);"></i>មិនមានសិស្សអវត្តមានលើស ៣ ដង</div>`;
       }
-      return list.map(st => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--bg-primary);border:1px solid var(--border);margin-bottom:6px;font-size:0.84rem;">
-          <div><strong>${escapeHtml(st.nameKh)}</strong> <span style="color:var(--text-secondary);">(${escapeHtml(st.studentId)} · ${escapeHtml(st.className || '')})</span></div>
-          <span style="padding:2px 9px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-weight:700;font-size:0.76rem;">${numKh(absentCounts[st.id])} ដង</span>
+      return list.slice(0, 3).map(st => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:var(--bg-primary);border:1px solid var(--border);margin-bottom:4px;font-size:0.76rem;gap:6px;">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${escapeHtml(st.nameKh)}</strong> <span style="color:var(--text-secondary);">(${escapeHtml(st.className || '')})</span></span>
+          <span style="padding:1px 7px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-weight:700;font-size:0.7rem;flex-shrink:0;">${numKh(absentCounts[st.id])} ដង</span>
         </div>`).join('');
     };
 
     mc.innerHTML = `
       <div class="exec-dash">
-        <!-- Executive Academic Hero Banner -->
+        <!-- Compact Executive Academic Hero Banner -->
         <div class="exec-hero">
           <div class="exec-hero-left">
             <img src="${logoSrc}" onerror="this.onerror=null;this.src='Logo.png';" alt="School Logo" class="exec-hero-logo">
-            <div>
+            <div style="min-width:0;">
               <h1 class="exec-hero-title">ផ្ទាំងគ្រប់គ្រងទូទៅ — ${escapeHtml(schoolName)}</h1>
               <div class="exec-hero-sub">
                 <span><i class="fas fa-map-location-dot"></i> ${escapeHtml(province)}</span>
                 <span><i class="fas fa-calendar-days"></i> ឆ្នាំសិក្សា ${escapeHtml(schoolYear)}</span>
-                <span><i class="fas fa-door-open"></i> ${numKh(roomList.length || 1)} បន្ទប់សិក្សា</span>
+                <span><i class="fas fa-door-open"></i> ${numKh(roomList.length || 1)} ថ្នាក់រៀន</span>
               </div>
             </div>
           </div>
           <div class="exec-hero-actions">
             <span class="exec-pill ${geo.enabled !== false ? 'exec-pill-ok' : 'exec-pill-warn'}" onclick="navigate('attendance-qr')" title="កំណត់រង្វង់ GPS សាលា">
-              <i class="fas fa-location-dot"></i> GPS សាលា ${radiusM}m ${geo.enabled !== false ? 'ដំណើរការ' : 'បិទ'}
+              <i class="fas fa-location-dot"></i> GPS ${radiusM}m ${geo.enabled !== false ? 'ដំណើរការ' : 'បិទ'}
             </span>
             <span class="exec-pill exec-pill-tg" onclick="navigate('telegram-bot')" title="គ្រប់គ្រង Telegram Bot">
               <i class="fab fa-telegram"></i> @sms_scan_bot
@@ -2073,7 +2223,7 @@
           </div>
         </div>
 
-        <!-- 4 Executive KPI Cards -->
+        <!-- 4 Compact Executive KPI Cards -->
         <div class="exec-kpi-grid">
           <div class="exec-kpi-card" style="--kpi-color:#1E3A8A;" onclick="navigate('students-list')">
             <div class="exec-kpi-top">
@@ -2081,20 +2231,19 @@
               <span class="exec-kpi-icon" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-users"></i></span>
             </div>
             <div class="exec-kpi-val" style="color:#1E3A8A;">${numKh(total)} នាក់</div>
-            <div class="exec-kpi-meta">ប្រុស ${numKh(male)} នាក់ · ស្រី ${numKh(female)} នាក់</div>
+            <div class="exec-kpi-meta">ប្រុស ${numKh(male)} · ស្រី ${numKh(female)} · ${numKh(roomList.length)} ថ្នាក់</div>
           </div>
 
-          <div class="exec-kpi-card" style="--kpi-color:#059669;" onclick="navigate('attendance-daily')">
+          <div class="exec-kpi-card" style="--kpi-color:#059669;" onclick="navigate('classroom-management')">
             <div class="exec-kpi-top">
               <span class="exec-kpi-label">វត្តមានថ្ងៃនេះ</span>
               <span class="exec-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fas fa-user-check"></i></span>
             </div>
-            <div class="exec-kpi-val" style="color:#059669;">${numKh(attendedToday)} នាក់</div>
+            <div class="exec-kpi-val" style="color:#059669;">${numKh(attendedToday)} នាក់ <span style="font-size:0.82rem;font-weight:700;">(${attRate}%)</span></div>
             <div class="exec-kpi-bar"><div style="width:${Math.min(100, attRate)}%;background:#10B981;"></div></div>
-            <div class="exec-kpi-meta">អត្រាវត្តមាន ${attRate}% (${activeDate})</div>
           </div>
 
-          <div class="exec-kpi-card" style="--kpi-color:#D97706;" onclick="navigate('attendance-daily')">
+          <div class="exec-kpi-card" style="--kpi-color:#D97706;" onclick="navigate('leave-requests')">
             <div class="exec-kpi-top">
               <span class="exec-kpi-label">យឺត / សុំច្បាប់</span>
               <span class="exec-kpi-icon" style="background:#FFFBEB;color:#B45309;"><i class="fas fa-clock"></i></span>
@@ -2109,138 +2258,132 @@
               <span class="exec-kpi-icon" style="background:#FEF2F2;color:#B91C1C;"><i class="fas fa-user-xmark"></i></span>
             </div>
             <div class="exec-kpi-val" style="color:#DC2626;">${numKh2(absentToday)} នាក់</div>
-            <div class="exec-kpi-meta">ចេញមុនម៉ោង ${numKh(earlyToday)} នាក់</div>
+            <div class="exec-kpi-meta">ចេញមុនម៉ោង ${numKh(earlyToday)} នាក់ (${activeDate})</div>
           </div>
         </div>
 
-        <!-- 6 Official Quick Action Tiles -->
-        <div class="card" style="margin:0;">
-          <h3 class="section-title" style="margin-bottom:14px;"><i class="fas fa-compass official-icon" style="color:var(--accent);"></i>ការណែនាំរហ័ស (Quick Actions)</h3>
-          <div class="exec-qa-grid">
-            <button type="button" class="exec-qa-tile" onclick="navigate('attendance-qr')">
-              <span class="exec-qa-ico" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-qrcode"></i></span>
-              <span class="exec-qa-lbl">ស្កេនវត្តមាន QR</span>
-            </button>
-            <button type="button" class="exec-qa-tile" onclick="openStudentModal()">
-              <span class="exec-qa-ico" style="background:#ECFDF5;color:#047857;"><i class="fas fa-user-plus"></i></span>
-              <span class="exec-qa-lbl">បន្ថែមសិស្សថ្មី</span>
-            </button>
-            <button type="button" class="exec-qa-tile" onclick="navigate('students-cards')">
-              <span class="exec-qa-ico" style="background:#FFFBEB;color:#B45309;"><i class="fas fa-id-card"></i></span>
-              <span class="exec-qa-lbl">ព្រីនកាត QR សិស្ស</span>
-            </button>
-            <button type="button" class="exec-qa-tile" onclick="navigate('exam-monthly')">
-              <span class="exec-qa-ico" style="background:#F5F3FF;color:#6D28D9;"><i class="fas fa-file-pen"></i></span>
-              <span class="exec-qa-lbl">បញ្ចូលពិន្ទុប្រចាំខែ</span>
-            </button>
-            <button type="button" class="exec-qa-tile" onclick="navigate('attendance-moeys-reports')">
-              <span class="exec-qa-ico" style="background:#F0F9FF;color:#0369A1;"><i class="fas fa-chart-column"></i></span>
-              <span class="exec-qa-lbl">របាយការណ៍ក្រសួង</span>
-            </button>
-            <button type="button" class="exec-qa-tile" onclick="navigate('telegram-bot')">
-              <span class="exec-qa-ico" style="background:#ECFEFF;color:#0284C7;"><i class="fab fa-telegram"></i></span>
-              <span class="exec-qa-lbl">Telegram Bot</span>
-            </button>
-          </div>
+        <!-- Compact 6-Tile Quick Actions Bar -->
+        <div class="exec-qa-grid">
+          <button type="button" class="exec-qa-tile" onclick="navigate('classroom-management')">
+            <span class="exec-qa-ico" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-chalkboard-user"></i></span>
+            <span class="exec-qa-lbl">គ្រប់គ្រងថ្នាក់រៀន</span>
+          </button>
+          <button type="button" class="exec-qa-tile" onclick="navigate('attendance-qr')">
+            <span class="exec-qa-ico" style="background:#ECFDF5;color:#047857;"><i class="fas fa-qrcode"></i></span>
+            <span class="exec-qa-lbl">ស្កេនវត្តមាន QR</span>
+          </button>
+          <button type="button" class="exec-qa-tile" onclick="navigate('leave-requests')">
+            <span class="exec-qa-ico" style="background:#FFFBEB;color:#B45309;"><i class="fas fa-file-signature"></i></span>
+            <span class="exec-qa-lbl">សំណើសុំច្បាប់</span>
+          </button>
+          <button type="button" class="exec-qa-tile" onclick="navigate('attendance-moeys-reports')">
+            <span class="exec-qa-ico" style="background:#F0F9FF;color:#0369A1;"><i class="fas fa-chart-column"></i></span>
+            <span class="exec-qa-lbl">របាយការណ៍ក្រសួង</span>
+          </button>
+          <button type="button" class="exec-qa-tile" onclick="navigate('school-schedule')">
+            <span class="exec-qa-ico" style="background:#F5F3FF;color:#6D28D9;"><i class="fas fa-calendar-week"></i></span>
+            <span class="exec-qa-lbl">កាលវិភាគ & ជូនដំណឹង</span>
+          </button>
+          <button type="button" class="exec-qa-tile" onclick="navigate('students-cards')">
+            <span class="exec-qa-ico" style="background:#ECFEFF;color:#0284C7;"><i class="fas fa-id-card"></i></span>
+            <span class="exec-qa-lbl">ព្រីនកាត QR សិស្ស</span>
+          </button>
         </div>
 
-        <!-- 2-Column Live Visual Analytics -->
+        <!-- Compact 2-Column Live Analytics (Shrunk to fit 100% Desktop View!) -->
         <div class="exec-analytics-grid">
-          <div class="card" style="margin:0;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-              <h3 class="section-title" style="margin:0;"><i class="fas fa-chart-bar official-icon" style="color:var(--accent);"></i>ក្រាបអត្រាវត្តមាន ៦ ថ្ងៃចុងក្រោយ</h3>
-              <span style="font-size:0.78rem;color:var(--text-secondary);">គិតជាភាគរយ (%)</span>
+          <div class="card exec-compact-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <h3 class="section-title exec-sub-heading"><i class="fas fa-chart-bar official-icon" style="color:var(--accent);"></i>ក្រាបអត្រាវត្តមាន ៦ ថ្ងៃចុងក្រោយ</h3>
+              <span style="font-size:0.72rem;color:var(--text-secondary);">គិតជា (%)</span>
             </div>
-            <svg viewBox="0 0 430 170" style="width:100%;height:auto;display:block;">
-              <line x1="38" y1="22" x2="415" y2="22" stroke="#E2E8F0" stroke-dasharray="3,3"/>
-              <line x1="38" y1="58" x2="415" y2="58" stroke="#E2E8F0" stroke-dasharray="3,3"/>
-              <line x1="38" y1="94" x2="415" y2="94" stroke="#E2E8F0" stroke-dasharray="3,3"/>
-              <line x1="38" y1="130" x2="415" y2="130" stroke="#CBD5E1"/>
-              <text x="6" y="26" font-size="11" fill="#64748B">100%</text>
-              <text x="12" y="62" font-size="11" fill="#64748B">66%</text>
-              <text x="12" y="98" font-size="11" fill="#64748B">33%</text>
-              <text x="18" y="134" font-size="11" fill="#64748B">0%</text>
+            <svg viewBox="0 0 430 112" style="width:100%;max-height:118px;height:auto;display:block;">
+              <line x1="36" y1="14" x2="418" y2="14" stroke="#E2E8F0" stroke-dasharray="3,3"/>
+              <line x1="36" y1="48" x2="418" y2="48" stroke="#E2E8F0" stroke-dasharray="3,3"/>
+              <line x1="36" y1="82" x2="418" y2="82" stroke="#CBD5E1"/>
+              <text x="4" y="18" font-size="9.5" fill="#64748B">100%</text>
+              <text x="10" y="52" font-size="9.5" fill="#64748B">50%</text>
+              <text x="16" y="86" font-size="9.5" fill="#64748B">0%</text>
               ${weekBars.map((b, i) => {
-                const x = 54 + i * 60;
-                const h = Math.max(4, Math.round((b.pct / 100) * 108));
-                const y = 130 - h;
+                const x = 52 + i * 61;
+                const h = Math.max(4, Math.round((b.pct / 100) * 66));
+                const y = 82 - h;
                 const fill = b.pct >= 90 ? '#10B981' : (b.pct >= 70 ? '#2563EB' : (b.pct > 0 ? '#F59E0B' : '#CBD5E1'));
                 return `
-                  <rect x="${x}" y="${y}" width="36" height="${h}" rx="6" fill="${fill}"></rect>
-                  <text x="${x + 18}" y="${Math.max(14, y - 5)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${b.pct}%</text>
-                  <text x="${x + 18}" y="149" text-anchor="middle" font-size="11" fill="#334155">${b.label}</text>
-                  <text x="${x + 18}" y="163" text-anchor="middle" font-size="9.5" fill="#94A3B8">${b.iso.slice(5)}</text>`;
+                  <rect x="${x}" y="${y}" width="34" height="${h}" rx="5" fill="${fill}"></rect>
+                  <text x="${x + 17}" y="${Math.max(10, y - 3)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E293B">${b.pct}%</text>
+                  <text x="${x + 17}" y="96" text-anchor="middle" font-size="10" fill="#334155">${b.label}</text>
+                  <text x="${x + 17}" y="108" text-anchor="middle" font-size="8.5" fill="#94A3B8">${b.iso.slice(5)}</text>`;
               }).join('')}
             </svg>
           </div>
 
-          <div class="card" style="margin:0;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-              <h3 class="section-title" style="margin:0;"><i class="fas fa-door-open official-icon" style="color:var(--accent);"></i>ស្ថិតិវត្តមានតាមបន្ទប់ (${numKh(roomList.length)} បន្ទប់)</h3>
-              <a href="#" onclick="event.preventDefault();navigate('students-list');" style="font-size:0.8rem;color:var(--accent);text-decoration:none;font-weight:600;">បញ្ជីសិស្ស <i class="fas fa-arrow-right"></i></a>
+          <div class="card exec-compact-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <h3 class="section-title exec-sub-heading"><i class="fas fa-door-open official-icon" style="color:var(--accent);"></i>ស្ថិតិវត្តមានតាមថ្នាក់ (${numKh(roomList.length)} ថ្នាក់)</h3>
+              <a href="#" onclick="event.preventDefault();navigate('classroom-management');" style="font-size:0.75rem;color:var(--accent);text-decoration:none;font-weight:700;">គ្រប់គ្រងថ្នាក់ <i class="fas fa-arrow-right"></i></a>
             </div>
-            <div style="display:flex;flex-direction:column;gap:9px;max-height:215px;overflow-y:auto;padding-right:4px;">
+            <div class="exec-room-grid-2col">
               ${roomList.length === 0
-                ? '<div style="color:var(--text-secondary);font-size:0.85rem;">មិនទាន់មានទិន្នន័យបន្ទប់</div>'
+                ? '<div style="color:var(--text-secondary);font-size:0.8rem;">មិនទាន់មានទិន្នន័យថ្នាក់</div>'
                 : roomList.map(rm => {
                     const p = rm.total > 0 ? Math.round((rm.present / rm.total) * 100) : 0;
                     const c = p >= 90 ? '#10B981' : (p >= 70 ? '#2563EB' : '#F59E0B');
                     return `
-                      <div style="display:flex;align-items:center;gap:10px;font-size:0.82rem;cursor:pointer;" onclick="navigate('students-list')">
-                        <span style="width:110px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(rm.label)}</span>
-                        <div style="flex:1;height:9px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
+                      <div class="exec-room-item" onclick="window._smsOpenClassTab='${escapeHtml(rm.label).replace(/'/g, "\\'")}';navigate('classroom-management');" title="ចុចដើម្បីគ្រប់គ្រងថ្នាក់ ${escapeHtml(rm.label)}">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.74rem;margin-bottom:3px;">
+                          <span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(rm.label)}</span>
+                          <span style="font-weight:700;color:${c};flex-shrink:0;">${rm.present}/${rm.total}</span>
+                        </div>
+                        <div style="height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
                           <div style="width:${p}%;height:100%;background:${c};border-radius:999px;"></div>
                         </div>
-                        <span style="width:52px;text-align:right;font-weight:700;color:var(--text-primary);">${rm.present}/${rm.total}</span>
                       </div>`;
                   }).join('')}
             </div>
           </div>
         </div>
 
-        <!-- Semester 1 & 2 Exam Progress Cards -->
-        <div class="exec-two-col">
-          <div class="card" style="margin:0;border-left:4px solid ${pctSem1 === 100 && total > 0 ? '#059669' : '#2563EB'};cursor:pointer;" onclick="navigate('exam-semester1')">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <h3 class="section-title" style="margin:0;color:${pctSem1 === 100 && total > 0 ? '#065F46' : 'var(--accent-dark)'};">
+        <!-- 4-Column Responsive Bottom Row: Semester 1, Semester 2, Male >3 Absent, Female >3 Absent (All visible at 100% Zoom!) -->
+        <div class="exec-four-col">
+          <div class="card exec-compact-card" style="border-left:4px solid ${pctSem1 === 100 && total > 0 ? '#059669' : '#2563EB'};cursor:pointer;" onclick="navigate('exam-semester1')">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <h3 class="section-title exec-sub-heading" style="color:${pctSem1 === 100 && total > 0 ? '#065F46' : 'var(--accent-dark)'};">
                 <i class="fas ${pctSem1 === 100 && total > 0 ? 'fa-circle-check' : 'fa-hourglass-half'} official-icon"></i>ប្រឡងឆមាសទី ១ ${pctSem1 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
               </h3>
-              <span style="padding:3px 10px;border-radius:999px;background:${pctSem1 === 100 && total > 0 ? '#ECFDF5' : '#EFF6FF'};color:${pctSem1 === 100 && total > 0 ? '#047857' : '#1D4ED8'};font-weight:700;font-size:0.78rem;">${pctSem1}%</span>
+              <span style="padding:2px 8px;border-radius:999px;background:${pctSem1 === 100 && total > 0 ? '#ECFDF5' : '#EFF6FF'};color:${pctSem1 === 100 && total > 0 ? '#047857' : '#1D4ED8'};font-weight:700;font-size:0.72rem;flex-shrink:0;">${pctSem1}%</span>
             </div>
-            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:8px;">
-              បានប្រឡង <strong>${numKh(satSem1)}</strong> · មិនទាន់ប្រឡង <strong>${numKh(Math.max(0, total - satSem1))}</strong> / ${numKh(total)} នាក់
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">
+              បានប្រឡង <strong>${numKh(satSem1)}</strong> · មិនទាន់ <strong>${numKh(Math.max(0, total - satSem1))}</strong> / ${numKh(total)} នាក់
             </div>
-            <div class="exec-kpi-bar" style="margin-top:10px;"><div style="width:${pctSem1}%;background:${pctSem1 === 100 ? '#10B981' : '#2563EB'};"></div></div>
+            <div class="exec-kpi-bar" style="margin-top:8px;"><div style="width:${pctSem1}%;background:${pctSem1 === 100 ? '#10B981' : '#2563EB'};"></div></div>
           </div>
 
-          <div class="card" style="margin:0;border-left:4px solid ${pctSem2 === 100 && total > 0 ? '#059669' : '#4F46E5'};cursor:pointer;" onclick="navigate('exam-semester2')">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <h3 class="section-title" style="margin:0;color:${pctSem2 === 100 && total > 0 ? '#065F46' : '#3730A3'};">
+          <div class="card exec-compact-card" style="border-left:4px solid ${pctSem2 === 100 && total > 0 ? '#059669' : '#4F46E5'};cursor:pointer;" onclick="navigate('exam-semester2')">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <h3 class="section-title exec-sub-heading" style="color:${pctSem2 === 100 && total > 0 ? '#065F46' : '#3730A3'};">
                 <i class="fas ${pctSem2 === 100 && total > 0 ? 'fa-circle-check' : 'fa-clipboard-list'} official-icon"></i>ប្រឡងឆមាសទី ២ ${pctSem2 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
               </h3>
-              <span style="padding:3px 10px;border-radius:999px;background:${pctSem2 === 100 && total > 0 ? '#ECFDF5' : '#EEF2FF'};color:${pctSem2 === 100 && total > 0 ? '#047857' : '#3730A3'};font-weight:700;font-size:0.78rem;">${pctSem2}%</span>
+              <span style="padding:2px 8px;border-radius:999px;background:${pctSem2 === 100 && total > 0 ? '#ECFDF5' : '#EEF2FF'};color:${pctSem2 === 100 && total > 0 ? '#047857' : '#3730A3'};font-weight:700;font-size:0.72rem;flex-shrink:0;">${pctSem2}%</span>
             </div>
-            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:8px;">
-              បានប្រឡង <strong>${numKh(satSem2)}</strong> · មិនទាន់ប្រឡង <strong>${numKh(notSatSem2.length)}</strong> នាក់ (ប្រុស ${numKh(notSat2Male)} · ស្រី ${numKh(notSat2Female)})
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">
+              បានប្រឡង <strong>${numKh(satSem2)}</strong> · មិនទាន់ <strong>${numKh(notSatSem2.length)}</strong> (ប្រុស ${numKh(notSat2Male)} · ស្រី ${numKh(notSat2Female)})
             </div>
-            <div class="exec-kpi-bar" style="margin-top:10px;"><div style="width:${Math.max(2, pctSem2)}%;background:${pctSem2 === 100 ? '#10B981' : '#4F46E5'};"></div></div>
+            <div class="exec-kpi-bar" style="margin-top:8px;"><div style="width:${Math.max(2, pctSem2)}%;background:${pctSem2 === 100 ? '#10B981' : '#4F46E5'};"></div></div>
           </div>
-        </div>
 
-        <!-- Absent > 3 Times Watchlists -->
-        <div class="exec-two-col">
-          <div class="card" style="margin:0;border-top:3px solid #2563EB;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-              <h3 class="section-title" style="margin:0;color:#1D4ED8;"><i class="fas fa-mars official-icon"></i>ប្រុស — អវត្តមានលើសពី ៣ ដង</h3>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check official-icon"></i>មើលអវត្តមាន</button>
+          <div class="card exec-compact-card" style="border-top:3px solid #2563EB;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+              <h3 class="section-title exec-sub-heading" style="color:#1D4ED8;"><i class="fas fa-mars official-icon"></i>ប្រុស — អវត្តមានលើស ៣ ដង</h3>
+              <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;font-size:0.7rem;" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check"></i></button>
             </div>
             ${renderWatchList(watchMale)}
           </div>
 
-          <div class="card" style="margin:0;border-top:3px solid #DB2777;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-              <h3 class="section-title" style="margin:0;color:#BE185D;"><i class="fas fa-venus official-icon"></i>ស្រី — អវត្តមានលើសពី ៣ ដង</h3>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check official-icon"></i>មើលអវត្តមាន</button>
+          <div class="card exec-compact-card" style="border-top:3px solid #DB2777;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+              <h3 class="section-title exec-sub-heading" style="color:#BE185D;"><i class="fas fa-venus official-icon"></i>ស្រី — អវត្តមានលើស ៣ ដង</h3>
+              <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;font-size:0.7rem;" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check"></i></button>
             </div>
             ${renderWatchList(watchFemale)}
           </div>
@@ -2278,7 +2421,7 @@
     };
   }
 
-  // Also replace any broken on-page Tacteing glyphs (e.g., c333 / Tacteing font) in #main-content previews
+  // Also replace any broken on-page Tacteing glyphs & ensure centered top National Header on EVERY on-page report preview
   function replaceOnPageTacteing() {
     try {
       const root = document.getElementById('main-content');
@@ -2300,6 +2443,32 @@
           if (prevTxt.includes('ព្រះមហាក្សត្រ') || prevTxt.includes('កម្ពុជា')) {
             el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:105px;max-width:65%;height:auto;display:inline-block;object-fit:contain;">`;
             el.style.lineHeight = '0';
+          }
+        }
+      });
+      // Ensure any on-page ជាតិ សាសនា ព្រះមហាក្សត្រ has the crisp 105px Tacteing PNG AND its National Header sits centered at top
+      root.querySelectorAll('div, p, span, h3, h4').forEach(el => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || '').trim();
+        if (!txt.includes('ជាតិ សាសនា ព្រះមហាក្សត្រ')) return;
+        const box = el.parentElement;
+        if (!box) return;
+        if (!box.querySelector('img[src*="tacteing-divider"]')) {
+          const div = document.createElement('div');
+          div.className = 'tacteing-ornament';
+          div.style.cssText = 'text-align:center;line-height:0;margin:3px auto 5px;';
+          div.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:105px;max-width:65%;height:auto;display:inline-block;object-fit:contain;">`;
+          el.insertAdjacentElement('afterend', div);
+        }
+        if (!box.closest('.scard') && !box.classList.contains('kh-nat-top')) {
+          const row = box.parentElement;
+          if (row && getComputedStyle(row).display === 'flex') {
+            row.style.flexDirection = 'column';
+            row.style.alignItems = 'stretch';
+            box.style.order = '-1';
+            box.style.width = '100%';
+            box.style.textAlign = 'center';
+            box.style.margin = '0 auto 6px';
           }
         }
       });

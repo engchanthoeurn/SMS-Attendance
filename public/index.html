@@ -2867,51 +2867,51 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .exec-dash {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 10px;
   }
   .exec-hero {
     background: linear-gradient(135deg, var(--accent-dark) 0%, var(--accent) 100%);
     color: #FFFFFF;
-    border-radius: 16px;
-    padding: 20px 24px;
+    border-radius: 14px;
+    padding: 12px 18px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+    gap: 10px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
   }
   .exec-hero-left {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
   }
   .exec-hero-logo {
-    width: 60px;
-    height: 60px;
+    width: 46px;
+    height: 46px;
     border-radius: 50% !important;
     object-fit: cover !important;
     background: #FFFFFF;
-    border: 3px solid rgba(251, 191, 36, 0.85);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+    border: 2.5px solid rgba(251, 191, 36, 0.85);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
     flex-shrink: 0;
   }
   .exec-hero-title {
     font-family: var(--font-moul) !important;
     font-weight: 400 !important;
-    font-size: 1.15rem !important;
+    font-size: 1rem !important;
     color: #FFFFFF !important;
     margin: 0 !important;
-    line-height: 1.55;
+    line-height: 1.45;
   }
   .exec-hero-sub {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
-    font-size: 0.82rem;
+    gap: 12px;
+    font-size: 0.76rem;
     color: rgba(255, 255, 255, 0.88);
-    margin-top: 4px;
+    margin-top: 2px;
   }
   .exec-hero-sub i {
     margin-right: 4px;
@@ -2921,15 +2921,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
   .exec-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
+    gap: 5px;
+    padding: 5px 10px;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.16s ease, opacity 0.16s ease;
@@ -2941,17 +2941,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .exec-cta-btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 8px 16px;
-    border-radius: 10px;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 9px;
     border: none;
     background: #F59E0B;
     color: #111827;
     font-weight: 700;
-    font-size: 0.84rem;
+    font-size: 0.78rem;
     font-family: inherit;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
     transition: transform 0.16s ease, background 0.16s ease;
   }
   .exec-cta-btn:hover { background: #FBBF24; transform: translateY(-1px); }
@@ -2959,70 +2959,109 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .exec-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
+    gap: 10px;
   }
   .exec-kpi-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-top: 4px solid var(--kpi-color, var(--accent));
-    border-radius: 14px;
-    padding: 16px 18px;
+    border-top: 3.5px solid var(--kpi-color, var(--accent));
+    border-radius: 12px;
+    padding: 10px 14px;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
     transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
-  .exec-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09); }
-  .exec-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .exec-kpi-label { font-family: var(--font-moul); font-size: 0.78rem; color: var(--text-secondary); }
-  .exec-kpi-icon { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem; flex-shrink: 0; }
-  .exec-kpi-val { font-size: 1.65rem; font-weight: 800; margin-top: 8px; line-height: 1.2; }
-  .exec-kpi-meta { font-size: 0.78rem; color: var(--text-secondary); margin-top: 5px; }
-  .exec-kpi-bar { height: 6px; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin-top: 8px; }
+  .exec-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09); }
+  .exec-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .exec-kpi-label { font-family: var(--font-moul); font-size: 0.73rem; color: var(--text-secondary); }
+  .exec-kpi-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.84rem; flex-shrink: 0; }
+  .exec-kpi-val { font-size: 1.32rem; font-weight: 800; margin-top: 4px; line-height: 1.2; }
+  .exec-kpi-meta { font-size: 0.72rem; color: var(--text-secondary); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .exec-kpi-bar { height: 5px; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin-top: 6px; }
   .exec-kpi-bar > div { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
 
   .exec-qa-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 12px;
+    gap: 8px;
   }
   .exec-qa-tile {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 14px 10px;
-    border-radius: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
     border: 1px solid var(--border);
-    background: var(--bg-primary);
+    background: var(--bg-card);
     cursor: pointer;
     font-family: inherit;
-    transition: all 0.18s ease;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: all 0.16s ease;
   }
-  .exec-qa-tile:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.07); }
-  .exec-qa-ico { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; }
-  .exec-qa-lbl { font-size: 0.8rem; font-weight: 700; color: var(--text-primary); text-align: center; }
+  .exec-qa-tile:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
+  .exec-qa-ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0; }
+  .exec-qa-lbl { font-size: 0.76rem; font-weight: 700; color: var(--text-primary); text-align: left; line-height: 1.25; }
 
+  .exec-compact-card {
+    margin: 0 !important;
+    padding: 12px 14px !important;
+  }
+  .exec-sub-heading {
+    margin: 0 !important;
+    font-size: 0.8rem !important;
+    line-height: 1.4;
+  }
   .exec-analytics-grid {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 16px;
+    grid-template-columns: minmax(0, 5.5fr) minmax(0, 6.5fr);
+    gap: 10px;
+  }
+  .exec-room-grid-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 12px;
+    max-height: 122px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .exec-room-item {
+    padding: 4px 6px;
+    border-radius: 8px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .exec-room-item:hover { border-color: var(--accent); }
+  .exec-four-col {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
   }
   .exec-two-col {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 12px;
   }
 
-  @media (max-width: 1100px) {
-    .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1240px) {
+    .exec-four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .exec-qa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 980px) {
+    .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .exec-analytics-grid { grid-template-columns: 1fr; }
+    .exec-room-grid-2col { max-height: none; }
   }
   @media (max-width: 640px) {
-    .exec-kpi-grid, .exec-two-col { grid-template-columns: 1fr; }
+    .exec-kpi-grid, .exec-two-col, .exec-four-col, .exec-room-grid-2col { grid-template-columns: 1fr; }
     .exec-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .exec-hero { padding: 16px; }
+    .exec-qa-tile { flex-direction: column; padding: 10px 8px; }
+    .exec-qa-lbl { text-align: center; }
+    .exec-hero { padding: 12px 14px; }
+    .exec-hero-title { font-size: 0.9rem !important; }
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3320,6 +3359,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       </div>
     </li>
 
+    <li class="nav-item">
+      <div class="nav-link" data-page="classroom-management">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M7 9h6M7 12h10"/></svg></span>
+        <span>គ្រប់គ្រងថ្នាក់រៀន</span>
+      </div>
+    </li>
+
     <li class="nav-item has-sub">
       <div class="nav-link" onclick="toggleSubmenu(this)">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M18 19c0-2.2-1-3.7-2.5-4.6"/></svg></span>
@@ -3344,6 +3390,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <ul class="sub-menu">
         <li class="sub-link" data-page="attendance-qr"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg></span>ស្កេនវត្តមាន QR (GPS)</li>
         <li class="sub-link" data-page="attendance-daily"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><rect x="7.5" y="12" width="4" height="4" rx="0.8"/></svg></span>អវត្តមានប្រចាំថ្ងៃ</li>
+        <li class="sub-link" data-page="leave-requests"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg></span>សំណើសុំច្បាប់សិស្ស</li>
         <li class="sub-link" data-page="attendance-monthly"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/></svg></span>អវត្តមានប្រចាំខែ</li>
         <li class="sub-link" data-page="attendance-moeys-reports"><span class="sub-icon"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span>របាយការណ៍ក្រសួង (ត្រីមាស)</li>
         <li class="sub-link" data-page="attendance-semester"><span class="sub-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M8 14h8"/></svg></span>អវត្តមានប្រចាំឆមាស</li>
@@ -3408,6 +3455,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <div class="nav-link" data-page="rbac-permissions">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
         <span>សិទ្ធិប្រើប្រាស់ (RBAC)</span>
+      </div>
+    </li>
+
+    <li class="nav-item">
+      <div class="nav-link" data-page="school-schedule">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M8 14h3M13 14h3M8 18h8"/></svg></span>
+        <span>កាលវិភាគ & ជូនដំណឹង</span>
       </div>
     </li>
 
@@ -3488,7 +3542,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 <script src="js/momentkh.js"></script>
 <script src="js/app.js?v=29"></script>
-<script src="js/sms_attendance_modules.js?v=11"></script>
+<script src="js/sms_attendance_modules.js?v=12"></script>
+<script src="js/sms_classrooms_suite.js?v=1"></script>
 <script>/* Khmer Lunar (Chhankitek) — @thyrith/momentkh v3.0.3, MIT, embedded offline */
 (function (root, factory) {
   if (typeof define === 'function' && define.amd) {
