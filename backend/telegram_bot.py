@@ -456,15 +456,19 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
     name_kh = (st.get("nameKh") or "-").strip()
     gender = (st.get("gender") or "-").strip()
     pob = (st.get("pob") or st.get("birthPlace") or st.get("address") or "ខេត្តកំពង់ចាម").strip()
+    cur_addr = (st.get("address") or st.get("currentAddress") or st.get("pob") or st.get("birthPlace") or "ខេត្តកំពង់ចាម").strip()
 
-    name_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 6.5, 5.0, 29)
-    name_moul_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 6.8, 5.2, 29)
-    pob_pt = _fit_pt(f"ទីកន្លែងកំណើត ៖ {pob}", 6.4, 4.7, 36)
-    parents_pt = _fit_pt(f"ឪពុកឈ្មោះ ៖ {father}  ម្តាយឈ្មោះ ៖ {mother}", 6.4, 4.3, 35)
-    as_student_pt = _fit_pt(f"ជាសិស្ស {school}", 6.2, 4.5, 23)
-    princ_pt = _fit_pt(principal, 6.4, 4.8, 19)
-    dept_pt = _fit_pt(dept_line, 5.05, 4.2, 34)
-    class_pt = _fit_pt(class_line, 5.9, 4.8, 19)
+    name_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 7.2, 5.6, 27)
+    name_moul_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 7.6, 5.8, 27)
+    pob_pt = _fit_pt(f"ទីកន្លែងកំណើត ៖ {pob}", 7.0, 5.1, 32)
+    addr_pt = _fit_pt(f"អាសយដ្ឋានបច្ចុប្បន្ន ៖ {cur_addr}", 6.9, 5.0, 34)
+    parents_pt = _fit_pt(f"ឪពុកឈ្មោះ ៖ {father}  ម្តាយឈ្មោះ ៖ {mother}", 7.0, 4.9, 32)
+    as_student_full = f"ជាសិស្ស {school}"
+    as_student_pt = _fit_pt(as_student_full, 6.4, 5.2, 24)
+    as_student_sx = max(0.84, round(29 / len(as_student_full), 2)) if len(as_student_full) > 29 else 1.0
+    princ_pt = _fit_pt(principal, 7.0, 5.3, 18)
+    dept_pt = _fit_pt(dept_line, 5.6, 4.6, 33)
+    class_pt = _fit_pt(class_line, 6.4, 5.2, 18)
 
     today = datetime.date.today()
     solar_months = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"]
@@ -479,6 +483,8 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
             pass
     solar_line = f"{prov.replace('ខេត្ត', '').strip()} ថ្ងៃទី{today.day:02d} ខែ{solar_months[today.month - 1]} ឆ្នាំ{today.year}".translate(kh_digits)
     lunar_line = f"ថ្ងៃទី{today.day:02d} ខែ{solar_months[today.month - 1]} ព.ស.{today.year + 543}".translate(kh_digits)
+    lunar_sx = max(0.76, round(38.5 / len(lunar_line), 2)) if len(lunar_line) > 38 else 1.0
+    solar_sx = max(0.86, round(31 / len(solar_line), 2)) if len(solar_line) > 31 else 1.0
 
     logo_src = settings.get("schoolLogo") or f"{DEFAULT_WEB_APP_URL}/Logo.png"
     wm_src = settings.get("cardBgLogo") or logo_src
@@ -496,17 +502,20 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
     obj_fit = "cover" if st.get("photo") else "contain"
 
     wm_html = (
-        f'<img src="{wm_src}" alt="" style="position:absolute;top:56%;left:50%;transform:translate(-50%,-50%);width:38mm;height:38mm;object-fit:contain;border-radius:50%;opacity:{wm_opacity:.2f};pointer-events:none;z-index:0;">'
+        f'<img src="{wm_src}" alt="" style="position:absolute;top:56%;left:50%;transform:translate(-50%,-50%);width:39mm;height:39mm;object-fit:contain;border-radius:50%;opacity:{wm_opacity:.2f};pointer-events:none;z-index:0;">'
         if wm_opacity > 0 else ""
     )
     stamp_html = (
-        f'<img src="{stamp_src}" alt="Stamp" style="position:absolute;left:-4.2mm;bottom:0.4mm;width:22.5mm;height:22.5mm;object-fit:contain;opacity:0.82;pointer-events:none;z-index:2;mix-blend-mode:multiply;">'
+        f'<img src="{stamp_src}" alt="Stamp" style="position:absolute;left:-4.0mm;bottom:0.2mm;width:21.5mm;height:21.5mm;object-fit:contain;opacity:0.82;pointer-events:none;z-index:2;mix-blend-mode:multiply;">'
         if stamp_src else ""
     )
     sig_html = (
-        f'<img src="{sig_src}" alt="Signature" style="position:absolute;right:3.2mm;bottom:3.2mm;width:18mm;height:8.8mm;object-fit:contain;pointer-events:none;z-index:3;mix-blend-mode:multiply;">'
+        f'<img src="{sig_src}" alt="Signature" style="position:absolute;right:2.8mm;bottom:2.8mm;width:17.5mm;height:8.4mm;object-fit:contain;pointer-events:none;z-index:3;mix-blend-mode:multiply;">'
         if sig_src else ""
     )
+    as_sx_css = f"transform:scaleX({as_student_sx});transform-origin:center;" if as_student_sx < 1 else ""
+    lunar_sx_css = f"transform:scaleX({lunar_sx});transform-origin:center;" if lunar_sx < 1 else ""
+    solar_sx_css = f"transform:scaleX({solar_sx});transform-origin:center;" if solar_sx < 1 else ""
 
     return f"""
     <div class="scard">
@@ -516,7 +525,7 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
         <div class="sc-htxt">
           <div class="sc-kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div class="sc-motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="text-align:center;line-height:0;margin:0.35mm auto 0.42mm;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:16.5mm;max-width:65%;height:auto;display:inline-block;"></div>
+          <div style="text-align:center;line-height:0;margin:0.28mm auto 0.35mm;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:16.5mm;max-width:65%;height:auto;display:inline-block;"></div>
           <div class="sc-dept" style="font-size:{dept_pt}pt;">{dept_line}</div>
         </div>
       </div>
@@ -532,13 +541,14 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
         </div>
       </div>
       <div class="sc-info">
-        <div style="display:flex;justify-content:space-between;white-space:nowrap;font-size:{name_pt}pt;">
+        <div style="display:flex;justify-content:space-between;white-space:nowrap;font-size:{name_pt}pt;padding-top:0.2mm;">
           <span>គោត្តនាម នាម ៖ <span class="blue-moul" style="font-size:{name_moul_pt}pt;">{html.escape(name_kh)}</span></span>
           <span>ភេទ ៖ <b>{html.escape(gender)}</b></span>
         </div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ថ្ងៃខែឆ្នាំកំណើត ៖ <b>{html.escape(dob_fmt)}</b></div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:{pob_pt}pt;">ទីកន្លែងកំណើត ៖ <b>{html.escape(pob)}</b></div>
-        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:{parents_pt}pt;">ឪពុកឈ្មោះ ៖ <b>{html.escape(father)}</b> &nbsp;ម្តាយឈ្មោះ ៖ <b>{html.escape(mother)}</b></div>
+        <div style="white-space:nowrap;">ថ្ងៃខែឆ្នាំកំណើត ៖ <b>{html.escape(dob_fmt)}</b></div>
+        <div style="white-space:nowrap;font-size:{pob_pt}pt;">ទីកន្លែងកំណើត ៖ <b>{html.escape(pob)}</b></div>
+        <div style="white-space:nowrap;font-size:{addr_pt}pt;">អាសយដ្ឋានបច្ចុប្បន្ន ៖ <b>{html.escape(cur_addr)}</b></div>
+        <div style="white-space:nowrap;font-size:{parents_pt}pt;">ឪពុកឈ្មោះ ៖ <b>{html.escape(father)}</b> &nbsp;ម្តាយឈ្មោះ ៖ <b>{html.escape(mother)}</b></div>
       </div>
       <div class="sc-bottom">
         <div class="sc-pwrap">
@@ -548,10 +558,10 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
         <div class="sc-sign">
           {stamp_html}
           {sig_html}
-          <div style="position:relative;z-index:1;">
-            <div class="sc-asstud" style="font-size:{as_student_pt}pt;">ជាសិស្ស <span class="green-moul">{school}</span></div>
-            <div class="sc-date">{lunar_line}</div>
-            <div class="sc-date">{solar_line}</div>
+          <div style="position:relative;z-index:1;overflow:visible;">
+            <div class="sc-asstud" style="font-size:{as_student_pt}pt;"><span style="display:inline-block;white-space:nowrap;{as_sx_css}">ជាសិស្ស <span class="green-moul">{school}</span></span></div>
+            <div class="sc-date"><span style="display:inline-block;white-space:nowrap;{lunar_sx_css}">{lunar_line}</span></div>
+            <div class="sc-date-solar"><span style="display:inline-block;white-space:nowrap;{solar_sx_css}">{solar_line}</span></div>
             <div class="sc-dir">នាយកសាលា</div>
             <div class="sc-princ" style="font-size:{princ_pt}pt;">{principal}</div>
           </div>
@@ -576,36 +586,37 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .toolbar h2 {{ margin: 0; font-family: 'Moul', serif; font-weight: 400; font-size: 1rem; }}
   .toolbar button {{ background: #f59e0b; color: #111827; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; }}
   .sheet {{ max-width: 210mm; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 63mm); gap: 4mm; justify-content: center; }}
-  .scard {{ position: relative; width: 63mm; height: 88mm; background: #fff; border: 0.65mm solid #1565c0; border-radius: 1.8mm; padding: 1.9mm 2.2mm 1.7mm; display: flex; flex-direction: column; overflow: hidden; page-break-inside: avoid; }}
-  .sc-head {{ position: relative; z-index: 1; display: flex; align-items: center; gap: 1.4mm; border-bottom: 0.45mm solid #1565c0; padding-bottom: 1.15mm; }}
+  .scard {{ position: relative; width: 63mm; height: 88mm; background: #fff; border: 0.65mm solid #1565c0; border-radius: 1.8mm; padding: 1.6mm 1.9mm 1.4mm; display: flex; flex-direction: column; overflow: hidden; page-break-inside: avoid; }}
+  .sc-head {{ position: relative; z-index: 1; display: flex; align-items: center; gap: 1.3mm; border-bottom: 0.45mm solid #1565c0; padding-bottom: 0.95mm; }}
   .sc-logo {{ width: 11.2mm; height: 11.2mm; flex: 0 0 11.2mm; border-radius: 50%; overflow: hidden; border: 0.28mm solid rgba(21,101,192,0.38); background: #fff; }}
   .sc-logo img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-  .sc-htxt {{ flex: 1; min-width: 0; text-align: center; line-height: 1.34; }}
-  .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; white-space: nowrap; }}
-  .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 5.6pt; color: #1e293b; white-space: nowrap; }}
-  .sc-dept {{ font-family: 'Moul', serif; font-weight: 400; color: #1565c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.2mm; margin: 1.1mm 0 1.05mm; }}
-  .sc-title-left {{ flex: 1; min-width: 0; text-align: center; line-height: 1.48; }}
-  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 8.35pt; color: #1565c0; white-space: nowrap; }}
-  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 5.9pt; color: #0f172a; margin-top: 0.25mm; white-space: nowrap; }}
-  .sc-cls {{ font-family: 'Moul', serif; font-weight: 400; color: #1e3a8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .sc-qrbox {{ flex: 0 0 16.2mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.45mm 0.45mm 0.35mm; text-align: center; background: #fff; }}
-  .sc-qr svg {{ width: 14.9mm; height: 14.9mm; display: block; margin: 0 auto; }}
-  .sc-qrlabel {{ font-size: 3.6pt; font-weight: 800; color: #1565c0; margin-top: 0.22mm; line-height: 1; }}
-  .sc-info {{ position: relative; z-index: 1; font-size: 6.45pt; line-height: 1.78; padding: 0 0.25mm; }}
+  .sc-htxt {{ flex: 1; min-width: 0; text-align: center; line-height: 1.42; }}
+  .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 7.4pt; color: #0f172a; white-space: nowrap; padding-top: 0.25mm; }}
+  .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.0pt; color: #1e293b; white-space: nowrap; }}
+  .sc-dept {{ font-family: 'Moul', serif; font-weight: 400; color: #1565c0; white-space: nowrap; }}
+  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.0mm; margin: 0.85mm 0 0.75mm; }}
+  .sc-title-left {{ flex: 1; min-width: 0; text-align: center; line-height: 1.52; }}
+  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 9.1pt; color: #1565c0; white-space: nowrap; padding-top: 0.25mm; }}
+  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.5pt; color: #0f172a; margin-top: 0.15mm; white-space: nowrap; }}
+  .sc-cls {{ font-family: 'Moul', serif; font-weight: 400; color: #1e3a8a; white-space: nowrap; }}
+  .sc-qrbox {{ flex: 0 0 15.8mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.4mm 0.4mm 0.3mm; text-align: center; background: #fff; }}
+  .sc-qr svg {{ width: 14.7mm; height: 14.7mm; display: block; margin: 0 auto; }}
+  .sc-qrlabel {{ font-size: 3.5pt; font-weight: 800; color: #1565c0; margin-top: 0.2mm; line-height: 1; }}
+  .sc-info {{ position: relative; z-index: 1; font-size: 7.1pt; line-height: 1.66; padding: 0 0.15mm; display: flex; flex-direction: column; gap: 0.15mm; }}
   .sc-info b {{ color: #1565c0; }}
   .sc-info .blue-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #0d47a1; }}
-  .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.5mm; margin-top: auto; align-items: flex-end; padding-top: 0.9mm; }}
-  .sc-pwrap {{ flex: 0 0 18.4mm; border: 0.32mm solid #1e293b; background: #fff; display: flex; flex-direction: column; }}
-  .sc-id {{ text-align: center; font-size: 6.1pt; font-weight: 700; color: #1565c0; padding: 0.38mm 0; border-bottom: 0.25mm solid #94a3b8; line-height: 1.18; }}
-  .sc-photo {{ width: 100%; height: 22.4mm; overflow: hidden; background: #eff6ff; }}
+  .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.0mm; margin-top: auto; align-items: flex-end; padding-top: 0.5mm; }}
+  .sc-pwrap {{ flex: 0 0 17.2mm; border: 0.32mm solid #1e293b; background: #fff; display: flex; flex-direction: column; }}
+  .sc-id {{ text-align: center; font-size: 6.3pt; font-weight: 700; color: #1565c0; padding: 0.32mm 0; border-bottom: 0.25mm solid #94a3b8; line-height: 1.18; }}
+  .sc-photo {{ width: 100%; height: 20.6mm; overflow: hidden; background: #eff6ff; }}
   .sc-photo img {{ width: 100%; height: 100%; display: block; }}
-  .sc-sign {{ position: relative; flex: 1; min-width: 0; text-align: center; line-height: 1.44; }}
-  .sc-asstud {{ font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .sc-sign {{ position: relative; flex: 1; min-width: 0; text-align: center; line-height: 1.48; }}
+  .sc-asstud {{ font-weight: 700; color: #0f172a; line-height: 1.68; padding-top: 0.55mm; margin-top: -0.35mm; overflow: visible; }}
   .sc-asstud .green-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #15803d; }}
-  .sc-date {{ font-size: 4.7pt; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.2pt; color: #0f172a; margin-top: 0.6mm; margin-bottom: 7.0mm; }}
-  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .sc-date {{ font-size: 4.65pt; color: #0f172a; line-height: 1.42; overflow: visible; margin-top: 0.1mm; }}
+  .sc-date-solar {{ font-size: 5.25pt; color: #0f172a; line-height: 1.42; overflow: visible; }}
+  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.8pt; color: #0f172a; margin-top: 0.4mm; padding-top: 0.3mm; line-height: 1.5; margin-bottom: 5.5mm; }}
+  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; padding-top: 0.3mm; line-height: 1.5; }}
   @media print {{ body {{ background: #fff; padding: 0; }} .toolbar {{ display: none; }} }}
 </style>
 </head>
