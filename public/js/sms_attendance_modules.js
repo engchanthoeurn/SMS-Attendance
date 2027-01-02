@@ -1548,6 +1548,7 @@
 
     const seedFlagKey = 'sms_kpc_200_seeded_v1';
     const moiAddrMigKey = 'sms_kpc_moi_addr_v2';
+    const rebalanceKey = 'sms_kpc_rebalance_v3';
 
     // Always migrate any old non-MOI addresses (missing ភូមិ or invalid commune names) to official Ministry of Interior format
     if (appData.students.length > 0 && localStorage.getItem(moiAddrMigKey) !== '1') {
@@ -1568,12 +1569,43 @@
       if (addrFixed && typeof saveData === 'function') saveData();
     }
 
+    // One-time fix for the earlier uneven 21/26/26/26/26/25/25/25 room distribution (0001-0005 assigned via i%8 while 0006-0200 via floor(idx/25))
+    if (appData.students.length === 200 && localStorage.getItem(rebalanceKey) !== '1') {
+      const roomCounts = {};
+      appData.students.forEach(st => {
+        const lbl = getRoomLabel(st);
+        roomCounts[lbl] = (roomCounts[lbl] || 0) + 1;
+      });
+      const isUnevenBug = roomCounts['៧ក · បន្ទប់ A1'] === 21 && roomCounts['១០ខ · បន្ទប់ B2'] === 26;
+      if (isUnevenBug) {
+        const sortedByCode = [...appData.students].sort((a, b) =>
+          String(a.studentId || '').localeCompare(String(b.studentId || ''), undefined, { numeric: true })
+        );
+        sortedByCode.forEach((st, idx) => {
+          const rm = KPC_ROOMS[Math.min(KPC_ROOMS.length - 1, Math.floor(idx / 25))];
+          st.grade = rm.grade;
+          st.className = rm.className;
+          st.room = rm.room;
+          if (!st.fromSchool || String(st.fromSchool).includes('ប៉ៃលិន')) {
+            st.fromSchool = KPC_SCHOOLS[idx % KPC_SCHOOLS.length];
+          }
+          if (idx < 5 && st.dob && String(st.dob).startsWith('2008-')) {
+            st.dob = `${rm.birthYear}${String(st.dob).slice(4)}`;
+          }
+        });
+        try { localStorage.setItem(rebalanceKey, '1'); } catch (e) {}
+        if (typeof saveData === 'function') saveData();
+      } else {
+        try { localStorage.setItem(rebalanceKey, '1'); } catch (e) {}
+      }
+    }
+
     if (!manual && (appData.students.length >= 200 || localStorage.getItem(seedFlagKey) === '1')) {
       // Ensure every existing student has grade/className/room filled cleanly
       let patched = false;
       appData.students.forEach((st, idx) => {
         if (!st.className || !st.room) {
-          const rm = KPC_ROOMS[idx % KPC_ROOMS.length];
+          const rm = KPC_ROOMS[Math.min(KPC_ROOMS.length - 1, Math.floor(idx / 25))];
           st.grade = st.grade || rm.grade;
           st.className = st.className || rm.className;
           st.room = st.room || rm.room;
@@ -1591,12 +1623,12 @@
     }
     appData.addresses = Array.from(new Set([...(appData.addresses || []), ...KPC_ADDRESSES]));
 
-    // Ensure existing students have Kampong Cham room assignments
+    // Ensure existing students have Kampong Cham room assignments consistently using floor(i/25)
     const existingIds = new Set();
     appData.students.forEach((st, i) => {
       existingIds.add(String(st.studentId || '').trim());
+      const rm = KPC_ROOMS[Math.min(KPC_ROOMS.length - 1, Math.floor(i / 25))];
       if (!st.className || !st.room) {
-        const rm = KPC_ROOMS[i % KPC_ROOMS.length];
         st.grade = st.grade || rm.grade;
         st.className = st.className || rm.className;
         st.room = st.room || rm.room;
@@ -1604,7 +1636,7 @@
       if (!st.address || !String(st.address).includes('កំពង់ចាម')) {
         st.address = KPC_ADDRESSES[i % KPC_ADDRESSES.length];
       }
-      if (!st.fromSchool || String(st.fromSchool).length < 4) {
+      if (!st.fromSchool || String(st.fromSchool).length < 4 || String(st.fromSchool).includes('ប៉ៃលិន')) {
         st.fromSchool = KPC_SCHOOLS[i % KPC_SCHOOLS.length];
       }
     });
@@ -1711,8 +1743,17 @@
     const table = document.getElementById('students-table');
     if (!table) return;
     const theadRow = table.querySelector('thead tr');
-    if (theadRow && !theadRow.querySelector('th[data-kpc-room]')) {
-      const genderTh = theadRow.children[5];
+    if (!theadRow) return;
+
+    // Locate 'អត្តលេខ' and 'ភេទ' column indices dynamically (safe even if user toggles column visibility!)
+    const ths = Array.from(theadRow.children);
+    let idColIdx = ths.findIndex(th => (th.textContent || '').includes('អត្តលេខ'));
+    let genderColIdx = ths.findIndex(th => (th.textContent || '').includes('ភេទ'));
+    if (idColIdx < 0) idColIdx = 2;
+    if (genderColIdx < 0) genderColIdx = Math.min(5, ths.length - 1);
+
+    if (!theadRow.querySelector('th[data-kpc-room]')) {
+      const genderTh = theadRow.children[genderColIdx];
       const th = document.createElement('th');
       th.setAttribute('data-kpc-room', '1');
       th.textContent = 'ថ្នាក់ / បន្ទប់';
@@ -1723,19 +1764,34 @@
       }
     }
 
-    // Map studentId -> student object for fast lookup
-    const byId = {};
-    (appData.students || []).forEach(st => { byId[String(st.studentId || '').trim()] = st; });
+    // Map by both internal unique id AND studentId for exact row matching
+    const byUid = {};
+    const byCode = {};
+    (appData.students || []).forEach(st => {
+      if (st.id) byUid[String(st.id)] = st;
+      const code = String(st.studentId || '').trim();
+      if (code && !byCode[code]) byCode[code] = st;
+    });
 
     table.querySelectorAll('tbody tr').forEach(tr => {
-      if (tr.querySelector('td[data-kpc-room]') || tr.children.length < 6) return;
-      const idCell = tr.children[2];
-      const stId = idCell ? idCell.textContent.trim() : '';
-      const st = byId[stId];
+      if (tr.querySelector('td[data-kpc-room]') || tr.children.length < 3) return;
+      // Prefer exact internal student ID from action button onclick attributes
+      let st = null;
+      const rowHtml = tr.innerHTML || '';
+      const uidMatch = rowHtml.match(/(?:openStudentModal|viewStudent|deleteStudent|dropStudent)\(['"]([^'"]+)['"]\)/);
+      if (uidMatch && byUid[uidMatch[1]]) {
+        st = byUid[uidMatch[1]];
+      }
+      if (!st) {
+        const idCell = tr.children[idColIdx];
+        const stCode = idCell ? idCell.textContent.trim() : '';
+        st = byCode[stCode] || null;
+      }
       const td = document.createElement('td');
       td.setAttribute('data-kpc-room', '1');
-      td.innerHTML = `<span class="room-pill"><i class="fas fa-door-open" style="font-size:0.7rem;"></i>${escapeHtml(getRoomLabel(st))}</span>`;
-      const genderTd = tr.children[5];
+      const lbl = st ? getRoomLabel(st) : '—';
+      td.innerHTML = `<span class="room-pill"><i class="fas fa-door-open" style="font-size:0.7rem;"></i>${escapeHtml(lbl)}</span>`;
+      const genderTd = tr.children[genderColIdx];
       if (genderTd && genderTd.nextSibling) {
         tr.insertBefore(td, genderTd.nextSibling);
       } else {
@@ -1744,40 +1800,80 @@
     });
   }
 
+  function getActiveNonRoomFilteredStudents() {
+    const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+    const schoolF = document.getElementById('search-school')?.value || '';
+    const addrF = document.getElementById('search-address')?.value || '';
+    const genderF = document.getElementById('filter-gender')?.value || '';
+    const hasFilter = !!(q || schoolF || addrF || genderF);
+    const all = Array.isArray(appData.students) ? appData.students : [];
+    if (!hasFilter) return { hasFilter: false, list: all };
+    const list = all.filter(s => {
+      if (genderF && s.gender !== genderF) return false;
+      if (schoolF && (s.fromSchool || '').trim() !== schoolF) return false;
+      if (addrF && (s.address || '').trim() !== addrF) return false;
+      if (q) {
+        const hay = `${s.studentId || ''} ${s.nameKh || ''} ${s.nameEn || ''} ${s.address || ''} ${s.fromSchool || ''} ${s.room || ''} ${s.className || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    return { hasFilter: true, list };
+  }
+
   function injectRoomFilterControls() {
     const searchBar = document.querySelector('#main-content .search-bar, #main-content .filters-bar, #search-input')?.closest('div')?.parentElement;
     const tableWrap = document.querySelector('#main-content .table-wrapper');
     if (!tableWrap) return;
 
-    // Count students per room
-    const counts = {};
-    (appData.students || []).forEach(st => {
-      const lbl = getRoomLabel(st);
-      counts[lbl] = (counts[lbl] || 0) + 1;
-    });
-    const roomKeys = Object.keys(counts).sort((a, b) => a.localeCompare(b, 'km'));
+    const { hasFilter, list: baseStudents } = getActiveNonRoomFilteredStudents();
+    const allStudents = Array.isArray(appData.students) ? appData.students : [];
 
-    // 1. Add Room Filter Select if not present
-    if (searchBar && !document.getElementById('filter-room-kpc')) {
-      const wrap = document.createElement('div');
-      wrap.style.position = 'relative';
-      wrap.innerHTML = `
-        <i class="fas fa-door-open" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none;font-size:0.85rem;"></i>
-        <select id="filter-room-kpc" style="padding-left:36px;">
-          <option value="">ថ្នាក់ / បន្ទប់ (ទាំងអស់ · ${(appData.students || []).length} នាក់)</option>
-          ${roomKeys.map(k => `<option value="${escapeHtml(k)}" ${selectedRoomFilter === k ? 'selected' : ''}>${escapeHtml(k)} (${counts[k]} នាក់)</option>`).join('')}
-        </select>`;
-      searchBar.appendChild(wrap);
-      const sel = document.getElementById('filter-room-kpc');
+    // Count students per room (both total & matching active search/gender/school/address filters)
+    const totalCounts = {};
+    const filteredCounts = {};
+    getAllClassLabels().forEach(lbl => {
+      totalCounts[lbl] = 0;
+      filteredCounts[lbl] = 0;
+    });
+    allStudents.forEach(st => {
+      const lbl = getRoomLabel(st);
+      totalCounts[lbl] = (totalCounts[lbl] || 0) + 1;
+    });
+    baseStudents.forEach(st => {
+      const lbl = getRoomLabel(st);
+      filteredCounts[lbl] = (filteredCounts[lbl] || 0) + 1;
+    });
+    const roomKeys = Object.keys(totalCounts).sort(compareClassLabels);
+
+    // 1. Add or ALWAYS refresh Room Filter Select so counts stay 100% synced with the table
+    if (searchBar) {
+      let sel = document.getElementById('filter-room-kpc');
+      if (!sel) {
+        const wrap = document.createElement('div');
+        wrap.style.position = 'relative';
+        wrap.innerHTML = `<i class="fas fa-door-open" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none;font-size:0.85rem;"></i><select id="filter-room-kpc" style="padding-left:36px;"></select>`;
+        searchBar.appendChild(wrap);
+        sel = document.getElementById('filter-room-kpc');
+        if (sel) {
+          sel.addEventListener('change', () => {
+            selectedRoomFilter = sel.value;
+            applyRoomFilterToStudents();
+          });
+        }
+      }
       if (sel) {
-        sel.addEventListener('change', () => {
-          selectedRoomFilter = sel.value;
-          applyRoomFilterToStudents();
-        });
+        sel.innerHTML = `
+          <option value="">ថ្នាក់ / បន្ទប់ (ទាំងអស់ · ${baseStudents.length} នាក់)</option>
+          ${roomKeys.map(k => {
+            const cntTxt = hasFilter ? `${filteredCounts[k]}/${totalCounts[k]} នាក់` : `${totalCounts[k]} នាក់`;
+            return `<option value="${escapeHtml(k)}" ${selectedRoomFilter === k ? 'selected' : ''}>${escapeHtml(k)} (${cntTxt})</option>`;
+          }).join('')}`;
+        sel.value = selectedRoomFilter;
       }
     }
 
-    // 2. Add Interactive Room Summary Strip above table
+    // 2. Add Interactive Room Summary Strip above table (sorted in natural Grade order ៧ -> ១២)
     let strip = document.getElementById('kpc-room-summary-strip');
     if (!strip) {
       strip = document.createElement('div');
@@ -1785,16 +1881,17 @@
       strip.className = 'room-summary-strip';
       tableWrap.parentNode.insertBefore(strip, tableWrap);
     }
-    const totalCount = (appData.students || []).length;
+    const totalCount = allStudents.length;
+    const shownAllCount = baseStudents.length;
     strip.innerHTML = `
       <div class="room-summary-chip ${selectedRoomFilter === '' ? 'active' : ''}" data-room-chip="">
         <div><div style="font-family:var(--font-moul);font-size:0.74rem;color:var(--accent-dark);">សិស្សសរុបគ្រប់ថ្នាក់</div><div style="font-size:0.75rem;color:var(--text-secondary);">ខេត្តកំពង់ចាម</div></div>
-        <strong style="font-size:1.05rem;color:var(--accent-dark);">${totalCount}</strong>
+        <strong style="font-size:1.05rem;color:var(--accent-dark);">${hasFilter ? `${shownAllCount}/${totalCount}` : totalCount}</strong>
       </div>
       ${roomKeys.map(k => `
         <div class="room-summary-chip ${selectedRoomFilter === k ? 'active' : ''}" data-room-chip="${escapeHtml(k)}">
           <div><div style="font-family:var(--font-moul);font-size:0.72rem;color:var(--text-primary);">${escapeHtml(k.split(' · ')[0])}</div><div style="font-size:0.74rem;color:var(--text-secondary);">${escapeHtml(k.split(' · ')[1] || '')}</div></div>
-          <strong style="font-size:1rem;color:var(--accent);">${counts[k]}</strong>
+          <strong style="font-size:1rem;color:var(--accent);">${hasFilter ? `${filteredCounts[k]}/${totalCounts[k]}` : totalCounts[k]}</strong>
         </div>`).join('')}
       ${totalCount < 200 ? `
         <button type="button" class="btn btn-primary btn-sm" onclick="populate200KampongChamStudents()" style="height:100%;min-height:46px;font-weight:600;">
@@ -1820,25 +1917,17 @@
       enhanceStudentsTableWithRooms();
       return;
     }
-    const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
-    const schoolF = document.getElementById('search-school')?.value || '';
-    const addrF = document.getElementById('search-address')?.value || '';
-    const genderF = document.getElementById('filter-gender')?.value || '';
-
-    const filtered = (appData.students || []).filter(s => {
-      if (getRoomLabel(s) !== selectedRoomFilter) return false;
-      if (genderF && s.gender !== genderF) return false;
-      if (schoolF && (s.fromSchool || '').trim() !== schoolF) return false;
-      if (addrF && (s.address || '').trim() !== addrF) return false;
-      if (q) {
-        const hay = `${s.studentId || ''} ${s.nameKh || ''} ${s.nameEn || ''} ${s.address || ''} ${s.fromSchool || ''} ${s.room || ''} ${s.className || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const { list: baseStudents } = getActiveNonRoomFilteredStudents();
+    let filtered = baseStudents.filter(s => getRoomLabel(s) === selectedRoomFilter);
+    if (typeof sortStudentsByName === 'function') {
+      filtered = sortStudentsByName(filtered);
+    }
 
     const table = document.getElementById('students-table');
-    if (table && typeof window.renderStudentsTableContent === 'function') {
+    if (table && typeof window._origRenderStudentsTableContent === 'function') {
+      table.innerHTML = window._origRenderStudentsTableContent(filtered, 0);
+      enhanceStudentsTableWithRooms();
+    } else if (table && typeof window.renderStudentsTableContent === 'function') {
       table.innerHTML = window.renderStudentsTableContent(filtered, 0);
       enhanceStudentsTableWithRooms();
     }
@@ -1848,7 +1937,8 @@
     if (footer) {
       const m = filtered.filter(s => s.gender === 'ប្រុស').length;
       const f = filtered.filter(s => s.gender === 'ស្រី').length;
-      footer.innerHTML = `បង្ហាញ <strong>${filtered.length}</strong> នាក់ (${escapeHtml(selectedRoomFilter)} · ប្រុស ${m} នាក់ · ស្រី ${f} នាក់)`;
+      const renderedRows = table ? table.querySelectorAll('tbody tr').length : filtered.length;
+      footer.innerHTML = `បង្ហាញ <strong>${renderedRows}</strong> / ${filtered.length} នាក់ (${escapeHtml(selectedRoomFilter)} · ប្រុស ${m} នាក់ · ស្រី ${f} នាក់)`;
     }
     injectRoomFilterControls();
   }
@@ -2343,7 +2433,7 @@
                       <div class="exec-room-item" onclick="window._smsOpenClassTab='${escapeHtml(rm.label).replace(/'/g, "\\'")}';navigate('classroom-management');" title="ចុចដើម្បីស្រង់វត្តមានថ្នាក់ ${escapeHtml(rm.label)}">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.8rem;margin-bottom:6px;">
                           <span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(rm.label)}</span>
-                          <span style="font-weight:700;color:${c};flex-shrink:0;">${rm.present}/${rm.total} <small style="opacity:0.8;">(${p}%)</small></span>
+                          <span style="font-weight:700;color:${c};flex-shrink:0;">មក ${rm.present}/${rm.total} <small style="opacity:0.8;">(${p}%)</small></span>
                         </div>
                         <div style="height:8px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
                           <div style="width:${p}%;height:100%;background:${c};border-radius:999px;"></div>
