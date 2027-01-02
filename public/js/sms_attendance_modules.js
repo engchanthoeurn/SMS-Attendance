@@ -2069,8 +2069,10 @@
   };
 
   // ============================================================================
-  // 10. EXECUTIVE ACADEMIC CLASSIC DASHBOARD (OPTION 1 — OFFICIAL MOEYS ICONS)
+  // 10. EXECUTIVE ACADEMIC CLASSIC DASHBOARD (OPTION 1 — FULL-SCREEN MOEYS)
   // ============================================================================
+  let _renderingExecDash = false;
+
   function renderExecutiveDashboard() {
     ensureSmsDefaults();
     const mc = document.getElementById('main-content');
@@ -2172,8 +2174,8 @@
         });
       });
     });
-    const watchMale = students.filter(st => st.gender === 'ប្រុស' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 5);
-    const watchFemale = students.filter(st => st.gender === 'ស្រី' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 5);
+    const watchMale = students.filter(st => st.gender === 'ប្រុស' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 4);
+    const watchFemale = students.filter(st => st.gender === 'ស្រី' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 4);
 
     const geo = s.geofence || { enabled: true, radius: 150 };
     const radiusM = geo.radius || geo.radiusMeters || 150;
@@ -2186,18 +2188,18 @@
 
     const renderWatchList = (list) => {
       if (!list.length) {
-        return `<div style="text-align:center;padding:8px 4px;color:var(--text-secondary);font-size:0.78rem;"><i class="fas fa-circle-check official-icon" style="color:var(--success);"></i>មិនមានសិស្សអវត្តមានលើស ៣ ដង</div>`;
+        return `<div style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:12px 6px;color:var(--text-secondary);font-size:0.84rem;"><i class="fas fa-circle-check" style="color:var(--success);font-size:1rem;"></i><span>មិនមានសិស្សអវត្តមានលើស ៣ ដងឡើយ</span></div>`;
       }
-      return list.slice(0, 3).map(st => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:var(--bg-primary);border:1px solid var(--border);margin-bottom:4px;font-size:0.76rem;gap:6px;">
+      return `<div style="display:flex;flex-direction:column;gap:5px;flex:1;">${list.map(st => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:8px;background:var(--bg-primary);border:1px solid var(--border);font-size:0.8rem;gap:6px;">
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${escapeHtml(st.nameKh)}</strong> <span style="color:var(--text-secondary);">(${escapeHtml(st.className || '')})</span></span>
-          <span style="padding:1px 7px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-weight:700;font-size:0.7rem;flex-shrink:0;">${numKh(absentCounts[st.id])} ដង</span>
-        </div>`).join('');
+          <span style="padding:2px 8px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-weight:700;font-size:0.72rem;flex-shrink:0;">${numKh(absentCounts[st.id])} ដង</span>
+        </div>`).join('')}</div>`;
     };
 
     mc.innerHTML = `
       <div class="exec-dash">
-        <!-- Compact Executive Academic Hero Banner -->
+        <!-- Executive Academic Hero Banner -->
         <div class="exec-hero">
           <div class="exec-hero-left">
             <img src="${logoSrc}" onerror="this.onerror=null;this.src='Logo.png';" alt="School Logo" class="exec-hero-logo">
@@ -2212,7 +2214,7 @@
           </div>
           <div class="exec-hero-actions">
             <span class="exec-pill ${geo.enabled !== false ? 'exec-pill-ok' : 'exec-pill-warn'}" onclick="navigate('attendance-qr')" title="កំណត់រង្វង់ GPS សាលា">
-              <i class="fas fa-location-dot"></i> GPS ${radiusM}m ${geo.enabled !== false ? 'ដំណើរការ' : 'បិទ'}
+              <i class="fas fa-location-dot"></i> GPS សាលា ${radiusM}m ${geo.enabled !== false ? 'ដំណើរការ' : 'បិទ'}
             </span>
             <span class="exec-pill exec-pill-tg" onclick="navigate('telegram-bot')" title="គ្រប់គ្រង Telegram Bot">
               <i class="fab fa-telegram"></i> @sms_scan_bot
@@ -2223,7 +2225,7 @@
           </div>
         </div>
 
-        <!-- 4 Compact Executive KPI Cards -->
+        <!-- 4 Executive KPI Cards -->
         <div class="exec-kpi-grid">
           <div class="exec-kpi-card" style="--kpi-color:#1E3A8A;" onclick="navigate('students-list')">
             <div class="exec-kpi-top">
@@ -2231,7 +2233,7 @@
               <span class="exec-kpi-icon" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-users"></i></span>
             </div>
             <div class="exec-kpi-val" style="color:#1E3A8A;">${numKh(total)} នាក់</div>
-            <div class="exec-kpi-meta">ប្រុស ${numKh(male)} · ស្រី ${numKh(female)} · ${numKh(roomList.length)} ថ្នាក់</div>
+            <div class="exec-kpi-meta">ប្រុស ${numKh(male)} នាក់ · ស្រី ${numKh(female)} នាក់ · ${numKh(roomList.length)} ថ្នាក់</div>
           </div>
 
           <div class="exec-kpi-card" style="--kpi-color:#059669;" onclick="navigate('classroom-management')">
@@ -2239,7 +2241,7 @@
               <span class="exec-kpi-label">វត្តមានថ្ងៃនេះ</span>
               <span class="exec-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fas fa-user-check"></i></span>
             </div>
-            <div class="exec-kpi-val" style="color:#059669;">${numKh(attendedToday)} នាក់ <span style="font-size:0.82rem;font-weight:700;">(${attRate}%)</span></div>
+            <div class="exec-kpi-val" style="color:#059669;">${numKh(attendedToday)} នាក់ <span style="font-size:0.9rem;font-weight:700;">(${attRate}%)</span></div>
             <div class="exec-kpi-bar"><div style="width:${Math.min(100, attRate)}%;background:#10B981;"></div></div>
           </div>
 
@@ -2262,7 +2264,7 @@
           </div>
         </div>
 
-        <!-- Compact 6-Tile Quick Actions Bar -->
+        <!-- 6 Quick Action Tiles -->
         <div class="exec-qa-grid">
           <button type="button" class="exec-qa-tile" onclick="navigate('classroom-management')">
             <span class="exec-qa-ico" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-chalkboard-user"></i></span>
@@ -2290,52 +2292,60 @@
           </button>
         </div>
 
-        <!-- Compact 2-Column Live Analytics (Shrunk to fit 100% Desktop View!) -->
+        <!-- Full-Width Flexible 2-Column Live Analytics -->
         <div class="exec-analytics-grid">
-          <div class="card exec-compact-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="card exec-panel-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
               <h3 class="section-title exec-sub-heading"><i class="fas fa-chart-bar official-icon" style="color:var(--accent);"></i>ក្រាបអត្រាវត្តមាន ៦ ថ្ងៃចុងក្រោយ</h3>
-              <span style="font-size:0.72rem;color:var(--text-secondary);">គិតជា (%)</span>
+              <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:600;">គិតជាភាគរយ (%)</span>
             </div>
-            <svg viewBox="0 0 430 112" style="width:100%;max-height:118px;height:auto;display:block;">
-              <line x1="36" y1="14" x2="418" y2="14" stroke="#E2E8F0" stroke-dasharray="3,3"/>
-              <line x1="36" y1="48" x2="418" y2="48" stroke="#E2E8F0" stroke-dasharray="3,3"/>
-              <line x1="36" y1="82" x2="418" y2="82" stroke="#CBD5E1"/>
-              <text x="4" y="18" font-size="9.5" fill="#64748B">100%</text>
-              <text x="10" y="52" font-size="9.5" fill="#64748B">50%</text>
-              <text x="16" y="86" font-size="9.5" fill="#64748B">0%</text>
-              ${weekBars.map((b, i) => {
-                const x = 52 + i * 61;
-                const h = Math.max(4, Math.round((b.pct / 100) * 66));
-                const y = 82 - h;
-                const fill = b.pct >= 90 ? '#10B981' : (b.pct >= 70 ? '#2563EB' : (b.pct > 0 ? '#F59E0B' : '#CBD5E1'));
-                return `
-                  <rect x="${x}" y="${y}" width="34" height="${h}" rx="5" fill="${fill}"></rect>
-                  <text x="${x + 17}" y="${Math.max(10, y - 3)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E293B">${b.pct}%</text>
-                  <text x="${x + 17}" y="96" text-anchor="middle" font-size="10" fill="#334155">${b.label}</text>
-                  <text x="${x + 17}" y="108" text-anchor="middle" font-size="8.5" fill="#94A3B8">${b.iso.slice(5)}</text>`;
-              }).join('')}
-            </svg>
+            <div class="exec-barchart">
+              <div class="exec-barchart-yaxis">
+                <span>100%</span>
+                <span>50%</span>
+                <span>0%</span>
+              </div>
+              <div class="exec-barchart-plot">
+                <div class="exec-barchart-gridline" style="top:0;"></div>
+                <div class="exec-barchart-gridline" style="top:50%;"></div>
+                <div class="exec-barchart-gridline" style="bottom:0;border-bottom-style:solid;border-color:#CBD5E1;"></div>
+                <div class="exec-barchart-bars">
+                  ${weekBars.map(b => {
+                    const fill = b.pct >= 90 ? '#10B981' : (b.pct >= 70 ? '#2563EB' : (b.pct > 0 ? '#F59E0B' : '#CBD5E1'));
+                    const barH = Math.max(4, b.pct);
+                    return `
+                      <div class="exec-bar-col">
+                        <div class="exec-bar-track">
+                          <span class="exec-bar-pct">${b.pct}%</span>
+                          <div class="exec-bar-fill" style="height:${barH}%;background:${fill};"></div>
+                        </div>
+                        <div class="exec-bar-day">${b.label}</div>
+                        <div class="exec-bar-date">${b.iso.slice(5)}</div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="card exec-compact-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="card exec-panel-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
               <h3 class="section-title exec-sub-heading"><i class="fas fa-door-open official-icon" style="color:var(--accent);"></i>ស្ថិតិវត្តមានតាមថ្នាក់ (${numKh(roomList.length)} ថ្នាក់)</h3>
-              <a href="#" onclick="event.preventDefault();navigate('classroom-management');" style="font-size:0.75rem;color:var(--accent);text-decoration:none;font-weight:700;">គ្រប់គ្រងថ្នាក់ <i class="fas fa-arrow-right"></i></a>
+              <a href="#" onclick="event.preventDefault();navigate('classroom-management');" style="font-size:0.8rem;color:var(--accent);text-decoration:none;font-weight:700;">គ្រប់គ្រងថ្នាក់ <i class="fas fa-arrow-right"></i></a>
             </div>
             <div class="exec-room-grid-2col">
               ${roomList.length === 0
-                ? '<div style="color:var(--text-secondary);font-size:0.8rem;">មិនទាន់មានទិន្នន័យថ្នាក់</div>'
+                ? '<div style="color:var(--text-secondary);font-size:0.85rem;">មិនទាន់មានទិន្នន័យថ្នាក់</div>'
                 : roomList.map(rm => {
                     const p = rm.total > 0 ? Math.round((rm.present / rm.total) * 100) : 0;
                     const c = p >= 90 ? '#10B981' : (p >= 70 ? '#2563EB' : '#F59E0B');
                     return `
-                      <div class="exec-room-item" onclick="window._smsOpenClassTab='${escapeHtml(rm.label).replace(/'/g, "\\'")}';navigate('classroom-management');" title="ចុចដើម្បីគ្រប់គ្រងថ្នាក់ ${escapeHtml(rm.label)}">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.74rem;margin-bottom:3px;">
+                      <div class="exec-room-item" onclick="window._smsOpenClassTab='${escapeHtml(rm.label).replace(/'/g, "\\'")}';navigate('classroom-management');" title="ចុចដើម្បីស្រង់វត្តមានថ្នាក់ ${escapeHtml(rm.label)}">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.8rem;margin-bottom:6px;">
                           <span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(rm.label)}</span>
-                          <span style="font-weight:700;color:${c};flex-shrink:0;">${rm.present}/${rm.total}</span>
+                          <span style="font-weight:700;color:${c};flex-shrink:0;">${rm.present}/${rm.total} <small style="opacity:0.8;">(${p}%)</small></span>
                         </div>
-                        <div style="height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
+                        <div style="height:8px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
                           <div style="width:${p}%;height:100%;background:${c};border-radius:999px;"></div>
                         </div>
                       </div>`;
@@ -2344,52 +2354,58 @@
           </div>
         </div>
 
-        <!-- 4-Column Responsive Bottom Row: Semester 1, Semester 2, Male >3 Absent, Female >3 Absent (All visible at 100% Zoom!) -->
+        <!-- 4-Column Full-Height Bottom Status Row -->
         <div class="exec-four-col">
-          <div class="card exec-compact-card" style="border-left:4px solid ${pctSem1 === 100 && total > 0 ? '#059669' : '#2563EB'};cursor:pointer;" onclick="navigate('exam-semester1')">
+          <div class="card exec-bottom-card" style="border-left:4px solid ${pctSem1 === 100 && total > 0 ? '#059669' : '#2563EB'};cursor:pointer;" onclick="navigate('exam-semester1')">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <h3 class="section-title exec-sub-heading" style="color:${pctSem1 === 100 && total > 0 ? '#065F46' : 'var(--accent-dark)'};">
                 <i class="fas ${pctSem1 === 100 && total > 0 ? 'fa-circle-check' : 'fa-hourglass-half'} official-icon"></i>ប្រឡងឆមាសទី ១ ${pctSem1 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
               </h3>
-              <span style="padding:2px 8px;border-radius:999px;background:${pctSem1 === 100 && total > 0 ? '#ECFDF5' : '#EFF6FF'};color:${pctSem1 === 100 && total > 0 ? '#047857' : '#1D4ED8'};font-weight:700;font-size:0.72rem;flex-shrink:0;">${pctSem1}%</span>
+              <span style="padding:3px 10px;border-radius:999px;background:${pctSem1 === 100 && total > 0 ? '#ECFDF5' : '#EFF6FF'};color:${pctSem1 === 100 && total > 0 ? '#047857' : '#1D4ED8'};font-weight:800;font-size:0.78rem;flex-shrink:0;">${pctSem1}%</span>
             </div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">
-              បានប្រឡង <strong>${numKh(satSem1)}</strong> · មិនទាន់ <strong>${numKh(Math.max(0, total - satSem1))}</strong> / ${numKh(total)} នាក់
+            <div style="font-size:0.84rem;color:var(--text-secondary);margin:10px 0 8px;">
+              បានប្រឡង <strong style="color:var(--text-primary);">${numKh(satSem1)}</strong> · មិនទាន់ប្រឡង <strong style="color:var(--text-primary);">${numKh(Math.max(0, total - satSem1))}</strong> / ${numKh(total)} នាក់
             </div>
-            <div class="exec-kpi-bar" style="margin-top:8px;"><div style="width:${pctSem1}%;background:${pctSem1 === 100 ? '#10B981' : '#2563EB'};"></div></div>
+            <div class="exec-kpi-bar" style="height:8px;"><div style="width:${pctSem1}%;background:${pctSem1 === 100 ? '#10B981' : '#2563EB'};"></div></div>
+            <div class="exec-card-foot"><span>មើលលទ្ធផលឆមាសទី ១</span><i class="fas fa-arrow-right"></i></div>
           </div>
 
-          <div class="card exec-compact-card" style="border-left:4px solid ${pctSem2 === 100 && total > 0 ? '#059669' : '#4F46E5'};cursor:pointer;" onclick="navigate('exam-semester2')">
+          <div class="card exec-bottom-card" style="border-left:4px solid ${pctSem2 === 100 && total > 0 ? '#059669' : '#4F46E5'};cursor:pointer;" onclick="navigate('exam-semester2')">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <h3 class="section-title exec-sub-heading" style="color:${pctSem2 === 100 && total > 0 ? '#065F46' : '#3730A3'};">
                 <i class="fas ${pctSem2 === 100 && total > 0 ? 'fa-circle-check' : 'fa-clipboard-list'} official-icon"></i>ប្រឡងឆមាសទី ២ ${pctSem2 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
               </h3>
-              <span style="padding:2px 8px;border-radius:999px;background:${pctSem2 === 100 && total > 0 ? '#ECFDF5' : '#EEF2FF'};color:${pctSem2 === 100 && total > 0 ? '#047857' : '#3730A3'};font-weight:700;font-size:0.72rem;flex-shrink:0;">${pctSem2}%</span>
+              <span style="padding:3px 10px;border-radius:999px;background:${pctSem2 === 100 && total > 0 ? '#ECFDF5' : '#EEF2FF'};color:${pctSem2 === 100 && total > 0 ? '#047857' : '#3730A3'};font-weight:800;font-size:0.78rem;flex-shrink:0;">${pctSem2}%</span>
             </div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">
-              បានប្រឡង <strong>${numKh(satSem2)}</strong> · មិនទាន់ <strong>${numKh(notSatSem2.length)}</strong> (ប្រុស ${numKh(notSat2Male)} · ស្រី ${numKh(notSat2Female)})
+            <div style="font-size:0.84rem;color:var(--text-secondary);margin:10px 0 8px;">
+              បានប្រឡង <strong style="color:var(--text-primary);">${numKh(satSem2)}</strong> · មិនទាន់ <strong style="color:var(--text-primary);">${numKh(notSatSem2.length)}</strong> (ប្រុស ${numKh(notSat2Male)} · ស្រី ${numKh(notSat2Female)})
             </div>
-            <div class="exec-kpi-bar" style="margin-top:8px;"><div style="width:${Math.max(2, pctSem2)}%;background:${pctSem2 === 100 ? '#10B981' : '#4F46E5'};"></div></div>
+            <div class="exec-kpi-bar" style="height:8px;"><div style="width:${Math.max(2, pctSem2)}%;background:${pctSem2 === 100 ? '#10B981' : '#4F46E5'};"></div></div>
+            <div class="exec-card-foot"><span>បញ្ចូលពិន្ទុឆមាសទី ២</span><i class="fas fa-arrow-right"></i></div>
           </div>
 
-          <div class="card exec-compact-card" style="border-top:3px solid #2563EB;">
+          <div class="card exec-bottom-card" style="border-top:4px solid #2563EB;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
               <h3 class="section-title exec-sub-heading" style="color:#1D4ED8;"><i class="fas fa-mars official-icon"></i>ប្រុស — អវត្តមានលើស ៣ ដង</h3>
-              <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;font-size:0.7rem;" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check"></i></button>
             </div>
             ${renderWatchList(watchMale)}
+            <div class="exec-card-foot" style="cursor:pointer;" onclick="navigate('attendance-monthly')"><span>មើលបញ្ជីអវត្តមាន</span><i class="fas fa-arrow-right"></i></div>
           </div>
 
-          <div class="card exec-compact-card" style="border-top:3px solid #DB2777;">
+          <div class="card exec-bottom-card" style="border-top:4px solid #DB2777;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
               <h3 class="section-title exec-sub-heading" style="color:#BE185D;"><i class="fas fa-venus official-icon"></i>ស្រី — អវត្តមានលើស ៣ ដង</h3>
-              <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;font-size:0.7rem;" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check"></i></button>
             </div>
             ${renderWatchList(watchFemale)}
+            <div class="exec-card-foot" style="cursor:pointer;" onclick="navigate('attendance-monthly')"><span>មើលបញ្ជីអវត្តមាន</span><i class="fas fa-arrow-right"></i></div>
           </div>
         </div>
       </div>`;
   }
+
+  // Override BOTH routes['dashboard'] AND global renderDashboard so the legacy dashboard NEVER appears again
+  window.renderDashboard = renderExecutiveDashboard;
+  window.smsRenderExecutiveDashboard = renderExecutiveDashboard;
 
   // ============================================================================
   // 7. REGISTER NEW ROUTES & CLEANUP CAMERA ON NAVIGATION
@@ -2410,7 +2426,13 @@
       ensureSmsDefaults();
       populate200KampongChamStudents(false);
       if (page === 'students-list') selectedRoomFilter = '';
+      if (typeof routes === 'object' && routes) {
+        routes['dashboard'] = renderExecutiveDashboard;
+      }
       const out = _origNavigate(page);
+      if (page === 'dashboard') {
+        renderExecutiveDashboard();
+      }
       if (page === 'students-list') {
         setTimeout(() => {
           injectRoomFilterControls();
@@ -2419,6 +2441,25 @@
       }
       return out;
     };
+  }
+
+  // Guard: If app.js internal code (login / Live Sync / initial load) renders the legacy dashboard,
+  // immediately replace it with the Executive Dashboard before the user ever sees the old UI!
+  function interceptLegacyDashboard() {
+    if (_renderingExecDash) return;
+    const mcNode = document.getElementById('main-content');
+    if (!mcNode || mcNode.querySelector('.exec-dash')) return;
+    const isLegacyDash =
+      !!mcNode.querySelector('.page-dashboard') ||
+      (!!mcNode.querySelector('.stats-grid') && (mcNode.textContent || '').includes('ផ្ទាំងគ្រប់គ្រងទូទៅ'));
+    if (isLegacyDash) {
+      _renderingExecDash = true;
+      try {
+        renderExecutiveDashboard();
+      } finally {
+        setTimeout(() => { _renderingExecDash = false; }, 0);
+      }
+    }
   }
 
   // Also replace any broken on-page Tacteing glyphs & ensure centered top National Header on EVERY on-page report preview
@@ -2478,9 +2519,16 @@
   try {
     const mcNode = document.getElementById('main-content');
     if (mcNode && typeof MutationObserver === 'function') {
-      new MutationObserver(() => replaceOnPageTacteing()).observe(mcNode, { childList: true, subtree: true });
+      new MutationObserver(() => {
+        interceptLegacyDashboard();
+        replaceOnPageTacteing();
+      }).observe(mcNode, { childList: true, subtree: true });
     }
   } catch (e) {}
+
+  // Also intercept immediately if legacy dashboard already rendered before this script loaded
+  setTimeout(interceptLegacyDashboard, 60);
+  setTimeout(interceptLegacyDashboard, 450);
 
   // Sync custom uploaded school logo into browser tab Favicon automatically
   function syncDynamicFavicon() {
