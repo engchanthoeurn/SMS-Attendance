@@ -159,6 +159,10 @@
     const isCard = out.includes('class="scard"') || out.includes('sc-div');
     const divHtml = isCard ? tacteingDividerHtml('17mm', '0.4mm auto 0.5mm') : tacteingDividerHtml('105px', '3px auto 5px');
 
+    // 0. Ensure Google Fonts Moul & Siemreap are always loaded in print popups/iframes (especially on macOS/MacBook!)
+    if (!out.includes('family=Moul') && out.includes('</head>')) {
+      out = out.replace('</head>', `<link href="https://fonts.googleapis.com/css2?family=Moul&family=Siemreap&display=swap" rel="stylesheet">\n</head>`);
+    }
     // 1. Replace .sc-div / .tacteing / inline Tacteing font-family elements (e.g. c333 / 333 / ━━━◈━━━ / ៚)
     out = out.replace(/<(div|span|p)([^>]*class="[^"]*(?:tacteing|sc-div|motto-div|kh-div|ornament)[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
     out = out.replace(/<(div|span|p)([^>]*style="[^"]*tacteing[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
@@ -210,31 +214,222 @@
   } catch (e) {}
 
   // ============================================================================
-  // 1. UPGRADE PRINTABLE STUDENT ID CARDS WITH EMBEDDED SCANNABLE QR CODE
+  // 1. OFFICIAL 63x88mm CAMBODIAN STUDENT ID CARD WITH EMBEDDED ISO QR CODE
+  //    - 2-line official Khmer Lunar + Solar dates (auto-fit, never wraps to 4 lines)
+  //    - Khmer Moul for Title (8.2pt compact), Student Name, នាយកសាលា & Principal Name
+  //    - 1-line auto-shrinking Parents row (never wraps to 2 lines)
+  //    - Live Principal Name editor injected on students-cards page
   // ============================================================================
-  if (typeof window.studentCardHtml === 'function') {
-    const _origStudentCardHtml = window.studentCardHtml;
-    window.studentCardHtml = function (st) {
-      let html = _origStudentCardHtml(st);
-      // Replace simple divider with official Khmer Tacteing ornament (compact card proportion)
-      html = html.replace(/<div class="sc-div">[\s\S]*?<\/div>/i, tacteingDividerHtml('17mm', '0.4mm auto 0.5mm'));
-      const qrUrl = buildStudentQrImageUrl(st, 140);
-      const qrBox = `
-        <div style="flex:0 0 auto;width:18.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;border:0.25mm solid #1e3a8a;border-radius:1.2mm;padding:0.6mm;box-shadow:0 0.2mm 0.8mm rgba(15,23,42,0.08);">
-          <img src="${qrUrl}" alt="QR" style="width:16.8mm;height:16.8mm;display:block;object-fit:contain;image-rendering:pixelated;background:#ffffff;">
-          <div style="font-size:4.2pt;color:#0d47a1;font-weight:700;letter-spacing:0.2pt;margin-top:0.25mm;line-height:1;">SMS-ATT QR</div>
-        </div>`;
-      // Wrap .sc-info and the QR box side-by-side so photo, signature, and QR all fit cleanly inside 63x88mm
-      html = html.replace(
-        '<div class="sc-info">',
-        '<div style="display:flex;gap:1.4mm;align-items:flex-start;justify-content:space-between;margin-bottom:0.8mm;"><div class="sc-info" style="flex:1;min-width:0;font-size:6.2pt;line-height:1.58;">'
-      );
-      html = html.replace(
-        '<div class="sc-bottom">',
-        `${qrBox}</div>\n      <div class="sc-bottom">`
-      );
-      return html;
-    };
+  function autoFitCardPt(text, basePt, minPt, thresholdChars) {
+    const len = String(text || '').trim().length;
+    if (len <= thresholdChars) return basePt;
+    const ratio = thresholdChars / len;
+    const scaled = Math.max(minPt, Math.round(basePt * ratio * 10) / 10);
+    return scaled;
+  }
+
+  function formatKhmerCardDob(dobStr) {
+    const s = String(dobStr || '').trim();
+    const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return s || '—';
+    const months = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+    const kh = (v) => (typeof toKhmerNum === 'function' ? toKhmerNum(v) : String(v));
+    const dd = kh(String(parseInt(m[3], 10)).padStart(2, '0'));
+    const mm = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+    const yy = kh(m[1]);
+    return `${dd} ${mm} ${yy}`;
+  }
+
+  function buildCardOfficialTwoLineDates(schoolName) {
+    const now = new Date();
+    const kh = (v) => (typeof toKhmerNum === 'function' ? toKhmerNum(v) : String(v));
+    const solarMonths = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+    const dd = kh(String(now.getDate()).padStart(2, '0'));
+    const mm = solarMonths[now.getMonth()];
+    const yy = kh(now.getFullYear());
+
+    // Line 1: Official Khmer Lunar Date (compact 1-line standard using ព.ស.)
+    let lunarLine = '';
+    try {
+      if (typeof momentkh !== 'undefined' && momentkh && typeof momentkh.fromDate === 'function') {
+        const kd = momentkh.fromDate(now);
+        const k = kd && kd.khmer;
+        if (k) {
+          lunarLine = `ថ្ងៃ${k.dayOfWeekName} ${kh(k.day)}${k.moonPhaseName} ខែ${k.monthName} ឆ្នាំ${k.animalYearName} ${k.sakName} ព.ស.${kh(k.beYear)}`;
+        }
+      }
+    } catch (e) {}
+    if (!lunarLine) {
+      lunarLine = `ថ្ងៃទី${dd} ខែ${mm} ព.ស.${kh(now.getFullYear() + 543)}`;
+    }
+
+    // Line 2: Solar Date with Province/School location (strictly 1 line)
+    const loc = ((appData && appData.settings && appData.settings.provinceName) || schoolName || 'កំពង់ចាម')
+      .replace(/^ខេត្ត/, '')
+      .trim();
+    const solarLine = `${loc}, ថ្ងៃទី${dd} ខែ${mm} ឆ្នាំ${yy}`;
+    return { lunarLine, solarLine };
+  }
+
+  function buildUpgradedStudentCardHtml(st) {
+    const s = (typeof appData !== 'undefined' && appData && appData.settings) || {};
+    const dept = (s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា').trim();
+    const prov = (s.provinceName || 'ខេត្តកំពង់ចាម').trim();
+    const deptLine = dept.includes(prov) ? dept : `${dept} ${prov}`;
+    const school = (s.schoolName || 'វិទ្យាល័យព្រះសីហនុ កំពង់ចាម').trim();
+    const schoolYear = (s.schoolYear || '២០២៥-២០២៦').trim();
+    const clsName = (st && st.className) || s.className || '១២ក';
+    const roomName = (st && st.room) || '';
+    const principalName = (s.principalName || '').trim();
+    const displayPrincipal = principalName && principalName !== 'នាយកសាលា' ? principalName : '........................';
+
+    const logoSrc = s.schoolLogo || 'Logo.png';
+    const qrUrl = buildStudentQrImageUrl(st, 160);
+    const avatarSrc = (typeof getStudentPhotoSrc === 'function')
+      ? getStudentPhotoSrc(st)
+      : (st.photo || (st.gender === 'ស្រី' ? '/images/avatar-girl.png' : '/images/avatar-boy.png'));
+    const hasCustomPhoto = !!(st && st.photo);
+
+    const nameKh = (st && st.nameKh) || '—';
+    const gender = (st && st.gender) || '—';
+    const dobFormatted = formatKhmerCardDob(st && st.dob);
+    const pob = (st && (st.pob || st.birthPlace || st.address)) || 'ខេត្តកំពង់ចាម';
+    const parents = (st && st.parents) || {};
+    const father = (parents.fatherName || (st && st.fatherName) || '—').trim();
+    const mother = (parents.motherName || (st && st.motherName) || '—').trim();
+    const code = (st && (st.studentId || st.id)) || '';
+
+    const { lunarLine, solarLine } = buildCardOfficialTwoLineDates(school);
+
+    // Dynamic auto-fit font sizes (guarantee 1 single line with zero overflow/clipping!)
+    const nameRowFull = `គោត្តនាម នាម៖ ${nameKh} ភេទ៖ ${gender}`;
+    const nameLabelPt = autoFitCardPt(nameRowFull, 5.4, 4.1, 27);
+    const nameMoulPt = autoFitCardPt(nameRowFull, 5.4, 4.0, 27);
+    const parentsFull = `ឪពុកឈ្មោះ៖ ${father}  ម្តាយឈ្មោះ៖ ${mother}`;
+    const parentsPt = autoFitCardPt(parentsFull, 5.6, 3.8, 36);
+    const asStudentFull = `ជាសិស្ស ${school}`;
+    const asStudentPt = autoFitCardPt(asStudentFull, 5.5, 4.0, 26);
+    const lunarPt = autoFitCardPt(lunarLine, 4.5, 3.4, 38);
+    const solarPt = autoFitCardPt(solarLine, 4.7, 3.6, 32);
+    const princPt = autoFitCardPt(displayPrincipal, 5.6, 4.2, 20);
+    const pobPt = autoFitCardPt(pob, 5.3, 4.2, 34);
+
+    return `
+      <div class="scard" style="position:relative;width:63mm;height:88mm;background:#ffffff;border:0.65mm solid #1565C0;border-radius:2.2mm;padding:2.2mm 2.3mm 2mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;font-family:'Siemreap','Khmer OS Siemreap','Noto Sans Khmer',sans-serif;color:#0f172a;page-break-inside:avoid;">
+        <!-- Subtle Center School Emblem Watermark -->
+        <img src="${logoSrc}" alt="" aria-hidden="true" style="position:absolute;top:52%;left:50%;transform:translate(-50%,-50%);width:34mm;height:34mm;object-fit:contain;border-radius:50%;opacity:0.08;pointer-events:none;z-index:0;">
+
+        <!-- 1. Official Header (Logo Left + National Motto + Tacteing + Department) -->
+        <div style="position:relative;z-index:1;display:flex;align-items:center;gap:1.5mm;padding-bottom:1.1mm;border-bottom:0.35mm solid #1565C0;">
+          <div class="sc-emb" style="width:11.8mm;height:11.8mm;flex:0 0 11.8mm;border-radius:50%;overflow:hidden;background:#fff;border:0.25mm solid rgba(21,101,192,0.35);display:flex;align-items:center;justify-content:center;">
+            <img src="${logoSrc}" onerror="this.onerror=null;this.src='Logo.png';" alt="Logo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">
+          </div>
+          <div style="flex:1;min-width:0;text-align:center;line-height:1.28;">
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.8pt;color:#0f172a;white-space:nowrap;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:5.4pt;color:#1e293b;white-space:nowrap;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${tacteingDividerHtml('16mm', '0.35mm auto 0.45mm')}
+            <div style="font-size:5.1pt;font-weight:700;color:#1565C0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(deptLine)}</div>
+          </div>
+        </div>
+
+        <!-- 2. Compact Moul Title + Academic Year & Student's Actual Class -->
+        <div style="position:relative;z-index:1;text-align:center;margin:1.1mm 0 1.2mm;line-height:1.35;">
+          <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:8.2pt;color:#1E3A8A;letter-spacing:0.1pt;">បណ្ណសម្គាល់ខ្លួនសិស្ស</div>
+          <div style="font-size:5.6pt;font-weight:700;color:#1e293b;margin-top:0.2mm;">ឆ្នាំសិក្សា ${escapeHtml(schoolYear)} · ថ្នាក់ទី ${escapeHtml(clsName)}${roomName ? ` (${escapeHtml(roomName)})` : ''}</div>
+        </div>
+
+        <!-- 3. Student Info (Left) + Crisp ISO QR Code (Right) -->
+        <div style="position:relative;z-index:1;display:flex;gap:1.5mm;align-items:flex-start;justify-content:space-between;">
+          <div class="sc-info" style="flex:1;min-width:0;font-size:5.4pt;line-height:1.58;color:#0f172a;">
+            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${nameLabelPt}pt;">
+              <span>គោត្តនាម នាម៖</span>
+              <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${nameMoulPt}pt;color:#B91C1C;">${escapeHtml(nameKh)}</span>
+              <span style="margin-left:0.8mm;">ភេទ៖</span>
+              <strong style="color:#1E3A8A;">${escapeHtml(gender)}</strong>
+            </div>
+            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <span>ថ្ងៃខែឆ្នាំកំណើត៖</span> <strong style="color:#1E3A8A;">${escapeHtml(dobFormatted)}</strong>
+            </div>
+            <div style="font-size:${pobPt}pt;line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+              <span>ទីកន្លែងកំណើត៖</span> <strong style="color:#1E3A8A;">${escapeHtml(pob)}</strong>
+            </div>
+          </div>
+
+          <div style="flex:0 0 auto;width:17.8mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;border:0.3mm solid #1E3A8A;border-radius:1.2mm;padding:0.55mm;box-shadow:0 0.2mm 0.8mm rgba(15,23,42,0.08);">
+            <img src="${qrUrl}" alt="QR" style="width:16.2mm;height:16.2mm;display:block;object-fit:contain;image-rendering:pixelated;background:#ffffff;">
+            <div style="font-size:4pt;color:#0D47A1;font-weight:700;letter-spacing:0.2pt;margin-top:0.25mm;line-height:1;">SMS-ATT QR</div>
+          </div>
+        </div>
+
+        <!-- 4. Full-Width Auto-Fit Single-Line Parents Row (Never Wraps to 2 Lines!) -->
+        <div style="position:relative;z-index:1;margin:0.8mm 0 1mm;padding:0.45mm 0;border-bottom:0.2mm dashed rgba(21,101,192,0.28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${parentsPt}pt;line-height:1.35;color:#0f172a;">
+          <span>ឪពុកឈ្មោះ៖</span> <strong style="color:#1E3A8A;">${escapeHtml(father)}</strong>
+          <span style="margin-left:1.8mm;">ម្តាយឈ្មោះ៖</span> <strong style="color:#1E3A8A;">${escapeHtml(mother)}</strong>
+        </div>
+
+        <!-- 5. Bottom Section: ID + Photo (Left) | 2-Line Dates + Moul នាយកសាលា + Principal Name (Right) -->
+        <div class="sc-bottom" style="position:relative;z-index:1;margin-top:auto;display:flex;gap:1.8mm;align-items:flex-end;justify-content:space-between;">
+          <div style="flex:0 0 19.5mm;display:flex;flex-direction:column;align-items:center;gap:0.8mm;">
+            <div style="font-size:5.6pt;font-weight:700;color:#1E3A8A;border:0.3mm solid #1565C0;border-radius:1.2mm;padding:0.3mm 2mm;background:#fff;line-height:1.25;white-space:nowrap;">ID:${escapeHtml(code)}</div>
+            <div style="width:18.8mm;height:23.2mm;border:0.35mm solid #1565C0;border-radius:1mm;overflow:hidden;background:#ffffff;display:flex;align-items:center;justify-content:center;">
+              <img src="${avatarSrc}" alt="Photo" style="width:100%;height:100%;object-fit:${hasCustomPhoto ? 'cover' : 'contain'};display:block;">
+            </div>
+          </div>
+
+          <div style="flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:0.2mm;">
+            <div style="font-size:${asStudentPt}pt;font-weight:700;color:#B91C1C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;">${escapeHtml(asStudentFull)}</div>
+            <div style="font-size:${lunarPt}pt;font-style:italic;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;margin-top:0.3mm;">${escapeHtml(lunarLine)}</div>
+            <div style="font-size:${solarPt}pt;font-style:italic;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;">${escapeHtml(solarLine)}</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:5.8pt;color:#0f172a;margin-top:0.7mm;line-height:1.35;">នាយកសាលា</div>
+            <div style="height:8.2mm;"></div>
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${princPt}pt;color:#1E3A8A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;">${escapeHtml(displayPrincipal)}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  window.studentCardHtml = buildUpgradedStudentCardHtml;
+
+  // Quick Principal Name Editor Bar on `students-cards` Page (1-click edit & live refresh of all cards!)
+  window.smsUpdateCardPrincipalName = function () {
+    ensureSmsDefaults();
+    const inp = document.getElementById('sms-card-principal-input');
+    if (!inp) return;
+    const val = inp.value.trim();
+    appData.settings.principalName = val || 'នាយកសាលា';
+    if (typeof saveData === 'function') saveData();
+    if (typeof showToast === 'function') showToast(`បានអាប់ដេតឈ្មោះនាយកសាលា៖ ${appData.settings.principalName}`);
+    if (typeof routes === 'object' && typeof routes['students-cards'] === 'function') {
+      routes['students-cards']();
+      setTimeout(injectCardPrincipalEditorBar, 40);
+    }
+  };
+
+  function injectCardPrincipalEditorBar() {
+    const mc = document.getElementById('main-content');
+    if (!mc || document.getElementById('sms-card-principal-bar')) return;
+    const s = (appData && appData.settings) || {};
+    const curVal = (s.principalName && s.principalName !== 'នាយកសាលា') ? s.principalName : '';
+    const bar = document.createElement('div');
+    bar.id = 'sms-card-principal-bar';
+    bar.className = 'shell-card';
+    bar.style.cssText = 'margin-bottom:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;';
+    bar.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:240px;">
+        <i class="fas fa-user-tie official-icon" style="color:var(--accent);font-size:1rem;"></i>
+        <label for="sms-card-principal-input" style="font-family:var(--font-moul);font-size:0.8rem;color:var(--accent-dark);white-space:nowrap;">ឈ្មោះនាយកសាលាលើកាត៖</label>
+        <input type="text" id="sms-card-principal-input" value="${escapeHtml(curVal)}" placeholder="បញ្ចូលឈ្មោះនាយកសាលា (ឧ. លោក សុខ សំណាង)" style="flex:1;min-width:210px;max-width:340px;padding:7px 11px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;font-size:0.84rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();window.smsUpdateCardPrincipalName();}">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.smsUpdateCardPrincipalName()"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុក និងអាប់ដេតកាត</button>
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-secondary);">
+        <i class="fas fa-circle-info official-icon"></i>ទំហំស្តង់ដារ 63×88mm (៩ កាត/A4) · កូដ QR ISO/IEC 18004
+      </div>`;
+    const header = mc.querySelector('.page-header');
+    if (header && header.nextSibling) {
+      mc.insertBefore(bar, header.nextSibling);
+    } else {
+      mc.prepend(bar);
+    }
   }
 
   // ============================================================================
@@ -3134,6 +3329,9 @@
           injectRoomFilterControls();
           enhanceStudentsTableWithRooms();
         }, 30);
+      }
+      if (page === 'students-cards') {
+        setTimeout(injectCardPrincipalEditorBar, 40);
       }
       return out;
     };

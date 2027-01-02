@@ -437,13 +437,32 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
     dept = html.escape(settings.get("departmentName") or "មន្ទីរអប់រំ យុវជន និងកីឡា")
     prov = html.escape(settings.get("provinceName") or "ខេត្តកំពង់ចាម")
     year = html.escape(settings.get("schoolYear") or "២០២៥-២០២៦")
-    principal = html.escape(settings.get("principalName") or "នាយកសាលា")
+    raw_principal = (settings.get("principalName") or "").strip()
+    principal = html.escape(raw_principal if raw_principal and raw_principal != "នាយកសាលា" else "........................")
     cls = html.escape(st.get("className") or settings.get("className") or "១២ក")
     room = html.escape(st.get("room") or "បន្ទប់ D1")
     parents = st.get("parents") or {}
 
+    def _fit_pt(text: str, base_pt: float, min_pt: float, thresh: int) -> float:
+        n = len((text or "").strip())
+        if n <= thresh:
+            return base_pt
+        return max(min_pt, round(base_pt * (thresh / n), 1))
+
+    father = (parents.get("fatherName") or "-").strip()
+    mother = (parents.get("motherName") or "-").strip()
+    parents_pt = _fit_pt(f"ឪពុកឈ្មោះ៖ {father}  ម្តាយឈ្មោះ៖ {mother}", 5.5, 3.8, 36)
+    name_kh = (st.get("nameKh") or "").strip()
+    name_pt = _fit_pt(f"គោត្តនាម នាម៖ {name_kh} ភេទ៖ {st.get('gender', '')}", 5.4, 4.0, 27)
+    princ_pt = _fit_pt(principal, 5.5, 4.2, 20)
+    today = datetime.date.today()
+    solar_months = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"]
+    kh_digits = str.maketrans("0123456789", "០១២៣៤៥៦៧៨៩")
+    solar_line = f"{prov.replace('ខេត្ត', '').strip()}, ថ្ងៃទី{today.day:02d} ខែ{solar_months[today.month - 1]} ឆ្នាំ{today.year}".translate(kh_digits)
+    lunar_line = f"ឆ្នាំសិក្សា {year} · ព.ស.{today.year + 543}".translate(kh_digits)
+
     qr_payload = _build_qr_payload(st)
-    qr_svg = generate_qr_svg(qr_payload, quiet_zone=2)
+    qr_svg = generate_qr_svg(qr_payload, quiet_zone=4, fg="#000000")
     avatar_url = f"{DEFAULT_WEB_APP_URL}/images/{'avatar-girl.png' if st.get('gender') == 'ស្រី' else 'avatar-boy.png'}"
     photo_src = st.get("photo") or avatar_url
     obj_fit = "cover" if st.get("photo") else "contain"
@@ -453,35 +472,34 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
       <div class="sc-head">
         <div class="sc-kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
         <div class="sc-motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-        <div style="text-align:center;line-height:0;margin:0.4mm auto 0.5mm;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:17mm;max-width:65%;height:auto;display:inline-block;"></div>
+        <div style="text-align:center;line-height:0;margin:0.35mm auto 0.45mm;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:16mm;max-width:65%;height:auto;display:inline-block;"></div>
         <div class="sc-dept">{dept} {prov}</div>
-        <div class="sc-school">{school}</div>
       </div>
       <div class="sc-title">បណ្ណសម្គាល់ខ្លួនសិស្ស</div>
       <div class="sc-sub">ឆ្នាំសិក្សា {year} · ថ្នាក់ទី {cls} ({room})</div>
       <div class="sc-mid">
         <div class="sc-info">
-          <div><span>គោត្តនាម-នាម៖</span> <b class="red">{html.escape(st.get('nameKh', ''))}</b></div>
-          <div><span>ឡាតាំង៖</span> <b>{html.escape(st.get('nameEn', '-'))}</b></div>
-          <div><span>ភេទ៖</span> <b>{html.escape(st.get('gender', '-'))}</b> · <span>កំណើត៖</span> <b>{html.escape(st.get('dob', '-'))}</b></div>
-          <div><span>អាសយដ្ឋាន៖</span> <b>{html.escape(st.get('address', '-'))}</b></div>
-          <div><span>ឪពុក៖</span> <b>{html.escape(parents.get('fatherName', '-'))}</b> · <span>ម្ដាយ៖</span> <b>{html.escape(parents.get('motherName', '-'))}</b></div>
+          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:{name_pt}pt;"><span>គោត្តនាម នាម៖</span> <span class="red-moul" style="font-size:{name_pt}pt;">{html.escape(name_kh)}</span> <span>ភេទ៖</span> <b>{html.escape(st.get('gender', '-'))}</b></div>
+          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span>ថ្ងៃខែឆ្នាំកំណើត៖</span> <b>{html.escape(st.get('dob', '-'))}</b></div>
+          <div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;"><span>ទីកន្លែងកំណើត៖</span> <b>{html.escape(st.get('address', '-'))}</b></div>
         </div>
         <div class="sc-qrbox">
           <div class="sc-qr">{qr_svg}</div>
           <div class="sc-qrlabel">SMS-ATT QR</div>
         </div>
       </div>
+      <div class="sc-parents" style="font-size:{parents_pt}pt;"><span>ឪពុកឈ្មោះ៖</span> <b>{html.escape(father)}</b> &nbsp;<span>ម្តាយឈ្មោះ៖</span> <b>{html.escape(mother)}</b></div>
       <div class="sc-bottom">
         <div class="sc-pwrap">
-          <div class="sc-id">ID: {html.escape(str(st.get('studentId', '')))}</div>
+          <div class="sc-id">ID:{html.escape(str(st.get('studentId', '')))}</div>
           <div class="sc-photo"><img src="{photo_src}" style="object-fit:{obj_fit};" alt="Photo"></div>
         </div>
         <div class="sc-sign">
           <div class="sc-asstud">ជាសិស្ស {school}</div>
-          <div class="sc-date">ថ្ងៃចេញបណ្ណ៖ {datetime.date.today().isoformat()}</div>
+          <div class="sc-date">{lunar_line}</div>
+          <div class="sc-date">{solar_line}</div>
           <div class="sc-dir">នាយកសាលា</div>
-          <div class="sc-princ">{principal}</div>
+          <div class="sc-princ" style="font-size:{princ_pt}pt;">{principal}</div>
         </div>
       </div>
     </div>"""
@@ -503,38 +521,40 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .toolbar h2 {{ margin: 0; font-family: 'Moul', serif; font-weight: 400; font-size: 1rem; }}
   .toolbar button {{ background: #f59e0b; color: #111827; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; }}
   .sheet {{ max-width: 210mm; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 63mm); gap: 4mm; justify-content: center; }}
-  .scard {{ width: 63mm; height: 88mm; background: #fff; border: 0.6mm solid #1e3a8a; border-radius: 2mm; padding: 2.2mm; display: flex; flex-direction: column; overflow: hidden; page-break-inside: avoid; }}
-  .sc-head {{ text-align: center; border-bottom: 0.3mm solid #1e3a8a; padding-bottom: 1mm; }}
-  .sc-kingdom {{ font-family: 'Moul', serif; font-size: 7.4pt; color: #0f172a; }}
-  .sc-motto {{ font-family: 'Moul', serif; font-size: 5.6pt; color: #334155; }}
-  .sc-dept {{ font-size: 5.4pt; color: #1d4ed8; font-weight: 700; }}
-  .sc-school {{ font-size: 6pt; color: #b91c1c; font-weight: 700; }}
-  .sc-title {{ text-align: center; font-family: 'Moul', serif; font-size: 9.5pt; color: #1e3a8a; margin-top: 1.2mm; }}
-  .sc-sub {{ text-align: center; font-size: 5.8pt; font-weight: 700; margin-bottom: 1mm; color: #334155; }}
-  .sc-mid {{ display: flex; gap: 1.4mm; align-items: flex-start; }}
-  .sc-info {{ flex: 1; font-size: 5.5pt; line-height: 1.5; }}
-  .sc-info span {{ color: #475569; }}
-  .sc-info b {{ color: #0f172a; }}
-  .sc-info b.red {{ color: #b91c1c; font-size: 6.2pt; }}
-  .sc-qrbox {{ width: 17.5mm; flex: 0 0 auto; border: 0.3mm solid #1e3a8a; border-radius: 1.2mm; padding: 0.8mm; text-align: center; background: #fff; }}
-  .sc-qr svg {{ width: 15.2mm; height: 15.2mm; display: block; margin: 0 auto; }}
-  .sc-qrlabel {{ font-size: 4pt; font-weight: 700; color: #1e3a8a; margin-top: 0.3mm; }}
-  .sc-bottom {{ display: flex; gap: 2mm; margin-top: auto; align-items: flex-end; }}
-  .sc-pwrap {{ text-align: center; }}
-  .sc-id {{ font-size: 5.6pt; font-weight: 700; color: #1e3a8a; border: 0.25mm solid #1e3a8a; border-radius: 0.8mm; padding: 0.2mm 1.2mm; margin-bottom: 0.6mm; display: inline-block; }}
-  .sc-photo {{ width: 18mm; height: 22mm; border: 0.3mm solid #1e3a8a; border-radius: 1mm; overflow: hidden; background: #fff; }}
+  .scard {{ width: 63mm; height: 88mm; background: #fff; border: 0.65mm solid #1565c0; border-radius: 2.2mm; padding: 2.2mm 2.3mm 2mm; display: flex; flex-direction: column; overflow: hidden; page-break-inside: avoid; }}
+  .sc-head {{ text-align: center; border-bottom: 0.35mm solid #1565c0; padding-bottom: 1mm; }}
+  .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.8pt; color: #0f172a; }}
+  .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 5.4pt; color: #1e293b; }}
+  .sc-dept {{ font-size: 5.1pt; color: #1565c0; font-weight: 700; }}
+  .sc-title {{ text-align: center; font-family: 'Moul', serif; font-weight: 400; font-size: 8.2pt; color: #1e3a8a; margin-top: 1mm; }}
+  .sc-sub {{ text-align: center; font-size: 5.6pt; font-weight: 700; margin-bottom: 1.1mm; color: #1e293b; }}
+  .sc-mid {{ display: flex; gap: 1.5mm; align-items: flex-start; }}
+  .sc-info {{ flex: 1; min-width: 0; font-size: 5.4pt; line-height: 1.55; }}
+  .sc-info span {{ color: #334155; }}
+  .sc-info b {{ color: #1e3a8a; }}
+  .sc-info .red-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #b91c1c; }}
+  .sc-parents {{ margin: 0.8mm 0 1mm; padding-bottom: 0.45mm; border-bottom: 0.2mm dashed rgba(21,101,192,0.28); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .sc-parents b {{ color: #1e3a8a; }}
+  .sc-qrbox {{ width: 17.8mm; flex: 0 0 auto; border: 0.3mm solid #1e3a8a; border-radius: 1.2mm; padding: 0.55mm; text-align: center; background: #fff; }}
+  .sc-qr svg {{ width: 16.2mm; height: 16.2mm; display: block; margin: 0 auto; }}
+  .sc-qrlabel {{ font-size: 4pt; font-weight: 700; color: #0d47a1; margin-top: 0.25mm; }}
+  .sc-bottom {{ display: flex; gap: 1.8mm; margin-top: auto; align-items: flex-end; }}
+  .sc-pwrap {{ flex: 0 0 19.5mm; text-align: center; }}
+  .sc-id {{ font-size: 5.6pt; font-weight: 700; color: #1e3a8a; border: 0.3mm solid #1565c0; border-radius: 1.2mm; padding: 0.3mm 2mm; margin-bottom: 0.8mm; display: inline-block; }}
+  .sc-photo {{ width: 18.8mm; height: 23.2mm; border: 0.35mm solid #1565c0; border-radius: 1mm; overflow: hidden; background: #fff; }}
   .sc-photo img {{ width: 100%; height: 100%; display: block; }}
-  .sc-sign {{ flex: 1; text-align: center; font-size: 5.4pt; line-height: 1.4; }}
-  .sc-asstud {{ font-weight: 700; color: #b91c1c; font-size: 5.8pt; }}
-  .sc-dir {{ font-weight: 700; margin-top: 1.5mm; margin-bottom: 7mm; }}
-  .sc-princ {{ font-weight: 700; color: #1e3a8a; font-size: 6pt; }}
+  .sc-sign {{ flex: 1; min-width: 0; text-align: center; }}
+  .sc-asstud {{ font-weight: 700; color: #b91c1c; font-size: 5.4pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .sc-date {{ font-size: 4.5pt; font-style: italic; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }}
+  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 5.8pt; color: #0f172a; margin-top: 0.7mm; margin-bottom: 8.2mm; }}
+  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #1e3a8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   @media print {{ body {{ background: #fff; padding: 0; }} .toolbar {{ display: none; }} }}
 </style>
 </head>
 <body>
   <div class="toolbar">
     <h2>{html.escape(title)} ({len(students)} កាត)</h2>
-    <button onclick="window.print()">🖨️ ព្រីន / រក្សាទុក PDF (A4)</button>
+    <button onclick="window.print()">ព្រីន / រក្សាទុក PDF (A4)</button>
   </div>
   <div class="sheet">{cards}</div>
 </body>
