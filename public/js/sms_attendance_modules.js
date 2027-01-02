@@ -156,7 +156,11 @@
   function normalizeTacteingInPrintHtml(rawHtml) {
     if (typeof rawHtml !== 'string' || !rawHtml) return rawHtml;
     let out = rawHtml;
-    const isCard = out.includes('class="scard"') || out.includes('sc-div');
+    const isCard = out.includes('class="scard"') || out.includes('sc-div') || out.includes('បណ្ណសម្គាល់ខ្លួនសិស្ស');
+    const base = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : '';
+    const tacteingImgUrl = `${base}/images/tacteing-divider.png`;
     const divHtml = isCard ? tacteingDividerHtml('17mm', '0.4mm auto 0.5mm') : tacteingDividerHtml('105px', '3px auto 5px');
 
     // 0. Ensure Google Fonts Moul & Siemreap are always loaded in print popups/iframes (especially on macOS/MacBook!)
@@ -166,15 +170,90 @@
     // 1. Replace .sc-div / .tacteing / inline Tacteing font-family elements (e.g. c333 / 333 / ━━━◈━━━ / ៚)
     out = out.replace(/<(div|span|p)([^>]*class="[^"]*(?:tacteing|sc-div|motto-div|kh-div|ornament)[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
     out = out.replace(/<(div|span|p)([^>]*style="[^"]*tacteing[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
-    // 2. Replace garbled Tacteing fallback characters right below ជាតិ សាសនា ព្រះមហាក្សត្រ
-    out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ<\/(?:div|p|span|h\d)>)\s*<(div|p|span)[^>]*>\s*(?:[cC@]?3{2,6}|[៚~*\-_=━◈◆•·\s]{1,20})\s*<\/\2>/gi, `$1\n${divHtml}`);
+    // 2. Replace garbled Tacteing fallback characters right below ជាតិ សាសនា ព្រះមហាក្សត្រ (supports </div> OR <br>)
+    out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ(?:<\/(?:div|p|span|h\d|b|strong)>|\s*<br\s*\/?>))\s*<(div|p|span)[^>]*>\s*(?:[cC@]?3{2,6}|[៚~*\-_=━◈◆•·\s]{1,20})\s*<\/\2>/gi, `$1\n${divHtml}`);
+    out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ\s*<br\s*\/?>)\s*(?:[cC@]?3{2,6}|៚|━━━◈━━━)/gi, `$1\n${divHtml}`);
     // 3. If document has ជាតិ សាសនា ព្រះមហាក្សត្រ but still NO tacteing-divider.png, inject it immediately below!
     if (out.includes('ជាតិ សាសនា ព្រះមហាក្សត្រ') && !out.includes('tacteing-divider.png')) {
-      out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ<\/(?:div|p|span|h\d)>)/i, `$1\n${divHtml}`);
+      out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ(?:<\/(?:div|p|span|h\d|b|strong)>|\s*<br\s*\/?>)?)/i, `$1\n${divHtml}`);
     }
-    // 4. For full A4 print reports (not 63x88mm ID cards), inject clean centered-top header script so Kingdom/Motto/Tacteing ALWAYS sits centered at top of the paper
-    if (!isCard && out.includes('ព្រះរាជាណាចក្រកម្ពុជា') && !out.includes('__smsCenteredNatHeader')) {
-      const centerScript = `<script id="__smsCenteredNatHeader">(function(){try{if(document.querySelector('.kh-nat-top'))return;var all=document.querySelectorAll('div,header,section,td,p');var kEl=null;for(var i=0;i<all.length;i++){if(all[i].children.length===0&&/ព្រះរាជាណាចក្រកម្ពុជា/.test(all[i].textContent||'')){kEl=all[i];break;}}if(!kEl)return;var box=kEl.parentElement;if(!box)return;if(box.tagName==='TD'){var tbl=box.closest('table');if(tbl&&tbl.parentNode){var wrap=document.createElement('div');wrap.className='kh-nat-top';wrap.style.cssText='text-align:center;margin:0 auto 6px;width:100%;';wrap.innerHTML=box.innerHTML;tbl.parentNode.insertBefore(wrap,tbl);box.innerHTML='';return;}}var row=box.parentElement;if(row){var cs=getComputedStyle(row);if(cs.display==='flex'||cs.display==='grid'){row.style.display='flex';row.style.flexDirection='column';row.style.alignItems='stretch';box.style.order='-1';box.style.width='100%';box.style.textAlign='center';box.style.margin='0 auto 6px';}else{box.style.float='none';box.style.width='100%';box.style.textAlign='center';box.style.margin='0 auto 6px';}}}catch(e){}})();<\/script>`;
+    // 4. For ALL full A4 print reports across EVERY manual (not 63x88mm ID cards):
+    //    - ALWAYS center Kingdom / Motto / Tacteing at the VERY TOP CENTER of the paper
+    //    - If a print page has NO National Header at all, automatically prepend the official header!
+    if (!isCard && !out.includes('__smsCenteredNatHeader')) {
+      const s = (typeof appData !== 'undefined' && appData && appData.settings) || {};
+      const fallbackHdr = JSON.stringify(officialCenteredReportHeaderHtml(s, ''));
+      const centerScript = `<script id="__smsCenteredNatHeader">(function(){try{
+        var imgUrl=${JSON.stringify(tacteingImgUrl)};
+        // Clean any remaining c333/Tacteing text nodes
+        document.querySelectorAll('div,p,span,td').forEach(function(el){
+          if(el.children.length===0&&/^(?:[cC@]?3{2,6}|៚|━━━◈━━━)$/.test((el.textContent||'').trim())){
+            el.innerHTML='<img src="'+imgUrl+'" alt="Tacteing" style="width:105px;max-width:65%;height:auto;display:inline-block;object-fit:contain;">';
+            el.style.lineHeight='0';el.style.fontFamily='inherit';
+          }
+        });
+        if(document.querySelector('.kh-nat-top'))return;
+        var all=document.querySelectorAll('div,header,section,td,p,h1,h2,h3,h4');
+        var kEl=null;
+        for(var i=0;i<all.length;i++){
+          var t=(all[i].textContent||'').trim();
+          if(t.indexOf('ព្រះរាជាណាចក្រកម្ពុជា')!==-1&&all[i].querySelectorAll('table').length===0&&t.length<180){kEl=all[i];break;}
+        }
+        if(!kEl){
+          // Print document had NO Kingdom/Motto header -> inject official centered header at top of paper!
+          var host=document.querySelector('.doc,.sheet,.page,.print-page,.container,main')||document.body;
+          if(host){
+            var boxNew=document.createElement('div');
+            boxNew.innerHTML=${fallbackHdr};
+            var firstPrintBar=host.querySelector('.print-bar,.no-print,.toolbar');
+            if(firstPrintBar&&firstPrintBar.parentNode===host){firstPrintBar.insertAdjacentElement('afterend',boxNew);}
+            else{host.insertBefore(boxNew,host.firstChild);}
+          }
+          return;
+        }
+        // Locate the compact Kingdom+Motto container
+        var box=kEl;
+        if(box.parentElement&&(box.parentElement.textContent||'').indexOf('ជាតិ សាសនា ព្រះមហាក្សត្រ')!==-1&&(box.parentElement.textContent||'').length<220){
+          box=box.parentElement;
+        }
+        // Ensure crisp 105px Tacteing PNG sits inside box
+        if(!box.querySelector('img[src*="tacteing-divider"]')){
+          var orn=document.createElement('div');
+          orn.className='tacteing-ornament';
+          orn.style.cssText='text-align:center;line-height:0;margin:3px auto 5px;';
+          orn.innerHTML='<img src="'+imgUrl+'" alt="Tacteing" style="width:105px;max-width:65%;height:auto;display:inline-block;object-fit:contain;">';
+          box.appendChild(orn);
+        }
+        // Standardize Moul styling + Top-Center placement above any flex/grid/table row
+        box.classList.add('kh-nat-top');
+        if(box.tagName==='TD'){
+          var tbl=box.closest('table');
+          if(tbl&&tbl.parentNode){
+            var wrap=document.createElement('div');
+            wrap.className='kh-nat-top';
+            wrap.style.cssText='text-align:center;margin:0 auto 6px;width:100%;';
+            wrap.innerHTML=box.innerHTML;
+            tbl.parentNode.insertBefore(wrap,tbl);
+            box.innerHTML='';
+            return;
+          }
+        }
+        var row=box.parentElement;
+        if(row){
+          var cs=getComputedStyle(row);
+          if(cs.display==='flex'||cs.display==='grid'){
+            row.style.display='flex';
+            row.style.flexDirection='column';
+            row.style.alignItems='stretch';
+            box.style.order='-1';
+          }
+          box.style.float='none';
+          box.style.position='static';
+          box.style.width='100%';
+          box.style.textAlign='center';
+          box.style.margin='0 auto 6px';
+        }
+      }catch(e){}})();<\/script>`;
       if (out.includes('</body>')) {
         out = out.replace('</body>', `${centerScript}</body>`);
       } else {
@@ -184,7 +263,8 @@
     return out;
   }
 
-  // Intercept print preview iframe srcdoc & popup document.write so EVERY print form in the system uses the crisp Tacteing ornament
+  // Intercept ALL print channels (iframe.srcdoc, window.open doc.write/writeln, openPrintWindow, direct window.print)
+  // so EVERY Manual & EVERY Feature in the entire system uses the official top-center Kingdom/Motto/Tacteing header!
   try {
     const srcdocDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc');
     if (srcdocDesc && srcdocDesc.set && !window._smsTacteingPatchedIframe) {
@@ -201,15 +281,62 @@
       window.open = function (...args) {
         const w = origOpen.apply(this, args);
         try {
-          if (w && w.document && typeof w.document.write === 'function') {
-            const origWrite = w.document.write.bind(w.document);
-            w.document.write = function (markup) {
-              return origWrite(normalizeTacteingInPrintHtml(markup));
-            };
+          if (w && w.document) {
+            if (typeof w.document.write === 'function') {
+              const origWrite = w.document.write.bind(w.document);
+              w.document.write = function (markup) {
+                return origWrite(normalizeTacteingInPrintHtml(markup));
+              };
+            }
+            if (typeof w.document.writeln === 'function') {
+              const origWriteln = w.document.writeln.bind(w.document);
+              w.document.writeln = function (markup) {
+                return origWriteln(normalizeTacteingInPrintHtml(markup));
+              };
+            }
           }
         } catch (e) {}
         return w;
       };
+    }
+    if (typeof window.openPrintWindow === 'function' && !window._smsPatchedOpenPrintWin) {
+      window._smsPatchedOpenPrintWin = true;
+      const _origOpenPrintWin = window.openPrintWindow;
+      window.openPrintWindow = function (html, w, h) {
+        return _origOpenPrintWin(normalizeTacteingInPrintHtml(html), w, h);
+      };
+    }
+    // Patch direct window.print() so ANY page printed directly from #main-content gets the official centered header!
+    function ensureUniversalDirectPrintHeader() {
+      try {
+        const mc = document.getElementById('main-content');
+        if (!mc) return;
+        replaceOnPageTacteing();
+        let hdr = document.getElementById('sms-universal-print-header');
+        const alreadyHasNat = (mc.textContent || '').includes('ព្រះរាជាណាចក្រកម្ពុជា') && !mc.querySelector('#sms-universal-print-header');
+        if (alreadyHasNat) {
+          if (hdr) hdr.remove();
+          return;
+        }
+        const s = (typeof appData !== 'undefined' && appData && appData.settings) || {};
+        if (!hdr) {
+          hdr = document.createElement('div');
+          hdr.id = 'sms-universal-print-header';
+          mc.insertBefore(hdr, mc.firstChild);
+        }
+        hdr.innerHTML = officialCenteredReportHeaderHtml(s, `ឆ្នាំសិក្សា៖ ${escapeHtml(s.schoolYear || '២០២៥-២០២៦')}`);
+      } catch (e) {}
+    }
+    if (!window._smsPatchedDirectPrint) {
+      window._smsPatchedDirectPrint = true;
+      window.addEventListener('beforeprint', ensureUniversalDirectPrintHeader);
+      const _origPrint = window.print;
+      if (typeof _origPrint === 'function') {
+        window.print = function () {
+          ensureUniversalDirectPrintHeader();
+          return _origPrint.apply(window, arguments);
+        };
+      }
     }
   } catch (e) {}
 

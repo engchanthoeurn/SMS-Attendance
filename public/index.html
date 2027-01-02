@@ -1811,6 +1811,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .toast.show { transform: translateX(0); }
   .toast.error { background: var(--danger); }
 
+  #sms-universal-print-header {
+    display: none;
+  }
+  @media print {
+    #sms-universal-print-header {
+      display: block !important;
+      margin-bottom: 10px;
+      color: #0f172a;
+    }
+  }
+
   /* ===== PRINT ===== */
   @media print {
     /* លាក់ browser built-in date/time និង URL headers/footers */
@@ -3923,7 +3934,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 <script src="js/momentkh.js"></script>
 <script src="js/app.js?v=29"></script>
-<script src="js/sms_attendance_modules.js?v=17"></script>
+<script src="js/sms_attendance_modules.js?v=18"></script>
 <script src="js/sms_classrooms_suite.js?v=1"></script>
 <script>/* Khmer Lunar (Chhankitek) — @thyrith/momentkh v3.0.3, MIT, embedded offline */
 (function (root, factory) {
