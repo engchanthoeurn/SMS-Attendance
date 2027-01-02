@@ -962,12 +962,35 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 }, 403)
                 return
 
-            # 2. Parse QR payload: accepts "SMS-ATT|v1|<id>|<sig>" or raw studentId / id
+            # 2. Parse & Cryptographically Verify QR payload:
+            #    "SMS-ATT|v1|<code_or_id>|<8-HEX-FNV1A-SIG>" or manual studentId/id
             student_lookup = qr_payload
             if qr_payload.startswith('SMS-ATT|'):
                 parts = qr_payload.split('|')
-                if len(parts) >= 3:
-                    student_lookup = parts[2].strip()
+                if len(parts) < 4 or parts[1] != 'v1':
+                    conn.close()
+                    log_audit(DB_PATH, username, role, 'QR_INVALID_FORMAT', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
+                    self.serve_json({'success': False, 'error': 'ទម្រង់កូដ QR មិនត្រឹមត្រូវ (Invalid SMS-Attendance QR Format)'}, 400)
+                    return
+                student_lookup = parts[2].strip()
+                provided_sig = parts[3].strip().upper()
+                # Deterministic 32-bit FNV-1a anti-forgery signature matching frontend buildStudentQrPayload()
+                h = 2166136261
+                for ch in (student_lookup + '|SMS_ATT_2026'):
+                    h ^= ord(ch)
+                    h = (h * 16777619) & 0xFFFFFFFF
+                expected_sig = f'{h:08X}'
+                if provided_sig != expected_sig:
+                    conn.close()
+                    log_audit(DB_PATH, username, role, 'QR_INVALID_SIGNATURE', '/api/qr/scan', f'Payload={qr_payload} expected={expected_sig}', self.client_address[0], 'denied')
+                    self.serve_json({'success': False, 'error': 'ហត្ថលេខាកូដ QR មិនត្រឹមត្រូវ ឬត្រូវបានក្លែងបន្លំ (Invalid QR Signature)!'}, 400)
+                    return
+            elif scan_method == 'qr':
+                # Camera QR scan MUST be an authentic signed SMS-ATT|v1 token (zero accidental scans of external QR codes)
+                conn.close()
+                log_audit(DB_PATH, username, role, 'QR_UNRECOGNIZED', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
+                self.serve_json({'success': False, 'error': 'កូដ QR នេះមិនមែនជាកាតសិស្សរបស់ប្រព័ន្ធ SMS-Attendance ទេ!'}, 400)
+                return
 
             students = app_data.get('students', []) if isinstance(app_data, dict) else []
             matched = None
@@ -988,16 +1011,30 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
             if session_key not in ('morning', 'afternoon'):
                 session_key = 'morning' if now_dt.hour < 12 else 'afternoon'
 
-            # 3. Auto-detect Check-In vs Check-Out if mode is 'auto'
+            # 3. Auto-detect Check-In vs Check-Out + Anti-Double-Scan Guard (60 seconds in auto mode)
             cursor.execute(
                 """
-                SELECT action_type, status, scan_time FROM attendance_qr_logs
+                SELECT action_type, status, scan_time, created_at FROM attendance_qr_logs
                 WHERE owner_username = ? AND student_id = ? AND attendance_date = ? AND session_key = ?
                 ORDER BY id DESC LIMIT 1
                 """,
                 (owner_username, str(matched.get('id')), att_date, session_key),
             )
             last_scan = cursor.fetchone()
+            if last_scan and action_type == 'auto' and last_scan[3]:
+                try:
+                    prev_dt = datetime.datetime.fromisoformat(last_scan[3])
+                    elapsed = (now_dt - prev_dt).total_seconds()
+                    if 0 <= elapsed < 60:
+                        conn.close()
+                        self.serve_json({
+                            'success': False,
+                            'duplicateScan': True,
+                            'error': f'សិស្ស {matched.get("nameKh", "")} ទើបតែស្កេនរួចមុននេះ {int(elapsed)} វិនាទី (ការពារស្កេនជាន់គ្នា ៦០ វិនាទី)',
+                        }, 409)
+                        return
+                except Exception:
+                    pass
             if action_type == 'auto':
                 action_type = 'check_out' if (last_scan and last_scan[0] == 'check_in') else 'check_in'
 

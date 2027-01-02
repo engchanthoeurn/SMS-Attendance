@@ -326,7 +326,7 @@ def generate_qr_matrix(text: str) -> List[List[int]]:
     return best_grid  # type: ignore
 
 
-def generate_qr_svg(text: str, quiet_zone: int = 2, fg: str = "#0f172a", bg: str = "#ffffff") -> str:
+def generate_qr_svg(text: str, quiet_zone: int = 4, fg: str = "#000000", bg: str = "#ffffff") -> str:
     matrix = generate_qr_matrix(text)
     size = len(matrix)
     vb = size + quiet_zone * 2
