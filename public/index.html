@@ -3185,6 +3185,139 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* =========================================================================
      ULTRA-FAST PRO QR SCANNER HUD (30FPS + HARDWARE AI + ZERO FALSE SCANS)
      ========================================================================= */
+  /* =========================================================================
+     OPTION 5: MACBOOK FULL-SCREEN BALANCED QR SCANNER + EXPANDABLE CAMERA
+     ========================================================================= */
+  .main:has(.qr5-page) {
+    padding: 16px 22px 22px;
+  }
+  .qr5-page {
+    min-height: calc(100vh - 38px);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .qr5-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .qr5-gps-strip {
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .qr5-top-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+  .qr5-cam-card {
+    margin: 0 !important;
+    padding: 14px !important;
+    display: grid;
+    grid-template-columns: minmax(0, 5.7fr) minmax(0, 4.3fr);
+    gap: 12px;
+    align-items: stretch;
+  }
+  .qr5-cam-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .qr5-ctrl-col {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .qr5-info-card {
+    margin: 0 !important;
+    padding: 14px 16px !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .qr5-table-card {
+    margin: 0 !important;
+    padding: 14px 16px !important;
+    flex: 1 1 auto;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+  }
+  .qr5-viewport {
+    aspect-ratio: auto !important;
+    min-height: 245px !important;
+    max-height: none !important;
+    flex: 1 1 auto;
+    margin-bottom: 0 !important;
+  }
+  .qr5-viewport .qr-reticle {
+    width: 82% !important;
+    max-width: 240px !important;
+  }
+  .qr-expand-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 6;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 23, 42, 0.78);
+    color: #F8FAFC;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    transition: background 0.16s ease, transform 0.16s ease;
+  }
+  .qr-hud-top .qr-expand-btn {
+    position: static;
+  }
+  .qr-expand-btn:hover {
+    background: rgba(37, 99, 235, 0.92);
+    transform: scale(1.06);
+  }
+  .qr-viewport-wrap.qr-expanded {
+    position: fixed !important;
+    inset: 24px !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    z-index: 1500 !important;
+    border-radius: 18px !important;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65) !important;
+  }
+  .qr-viewport-wrap.qr-expanded .qr-reticle {
+    width: 62% !important;
+    max-width: 420px !important;
+  }
+  @media (max-width: 1180px) {
+    .qr5-page { min-height: auto; }
+    .qr5-top-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .main:has(.qr5-page) { padding: 14px; }
+    .qr5-cam-card { grid-template-columns: 1fr; }
+    .qr5-viewport { min-height: 230px !important; }
+    .qr-viewport-wrap.qr-expanded { inset: 10px !important; }
+  }
+
   .qr-viewport-wrap {
     position: relative;
     width: 100%;
@@ -3790,7 +3923,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 <script src="js/momentkh.js"></script>
 <script src="js/app.js?v=29"></script>
-<script src="js/sms_attendance_modules.js?v=15"></script>
+<script src="js/sms_attendance_modules.js?v=16"></script>
 <script src="js/sms_classrooms_suite.js?v=1"></script>
 <script>/* Khmer Lunar (Chhankitek) — @thyrith/momentkh v3.0.3, MIT, embedded offline */
 (function (root, factory) {

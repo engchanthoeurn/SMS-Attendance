@@ -16,11 +16,16 @@
     if (!appData.settings.geofence) {
       appData.settings.geofence = {
         enabled: true,
-        lat: 11.5564,
-        lng: 104.9282,
+        lat: 11.9934,
+        lng: 105.4635,
         radiusMeters: 150,
+        radius: 150,
         campusLabel: 'បរិវេណសាលារៀន',
       };
+    } else {
+      const r = Number(appData.settings.geofence.radiusMeters ?? appData.settings.geofence.radius ?? 150) || 150;
+      appData.settings.geofence.radiusMeters = r;
+      appData.settings.geofence.radius = r;
     }
     if (!appData.settings.attendanceSchedule) {
       appData.settings.attendanceSchedule = {
@@ -29,8 +34,17 @@
         afternoonStart: '13:00',
         afternoonEnd: '17:00',
         graceMinutes: 15,
+        lateGraceMin: 15,
         earlyLeaveMinutes: 15,
+        earlyLeaveMin: 15,
       };
+    } else {
+      const gm = Number(appData.settings.attendanceSchedule.graceMinutes ?? appData.settings.attendanceSchedule.lateGraceMin ?? 15);
+      const em = Number(appData.settings.attendanceSchedule.earlyLeaveMinutes ?? appData.settings.attendanceSchedule.earlyLeaveMin ?? 15);
+      appData.settings.attendanceSchedule.graceMinutes = isNaN(gm) ? 15 : gm;
+      appData.settings.attendanceSchedule.lateGraceMin = appData.settings.attendanceSchedule.graceMinutes;
+      appData.settings.attendanceSchedule.earlyLeaveMinutes = isNaN(em) ? 15 : em;
+      appData.settings.attendanceSchedule.earlyLeaveMin = appData.settings.attendanceSchedule.earlyLeaveMinutes;
     }
     if (!appData.settings.scorePolicy) {
       appData.settings.scorePolicy = {
@@ -511,11 +525,15 @@
 
   window.smsSaveGeofenceAndSchedule = function () {
     ensureSmsDefaults();
+    const r = Math.max(20, parseInt(document.getElementById('geo-radius')?.value || '150', 10) || 150);
+    const gm = Math.max(0, parseInt(document.getElementById('sch-grace')?.value || '15', 10) || 0);
+    const em = Math.max(0, parseInt(document.getElementById('sch-early')?.value || '15', 10) || 0);
     appData.settings.geofence = {
       enabled: !!document.getElementById('geo-enabled')?.checked,
-      lat: parseFloat(document.getElementById('geo-lat')?.value) || 11.5564,
-      lng: parseFloat(document.getElementById('geo-lng')?.value) || 104.9282,
-      radiusMeters: Math.max(20, parseInt(document.getElementById('geo-radius')?.value || '150', 10)),
+      lat: parseFloat(document.getElementById('geo-lat')?.value) || 11.9934,
+      lng: parseFloat(document.getElementById('geo-lng')?.value) || 105.4635,
+      radiusMeters: r,
+      radius: r,
       campusLabel: (document.getElementById('geo-label')?.value || 'បរិវេណសាលារៀន').trim(),
     };
     appData.settings.attendanceSchedule = {
@@ -523,8 +541,10 @@
       morningEnd: document.getElementById('sch-m-end')?.value || '11:00',
       afternoonStart: document.getElementById('sch-a-start')?.value || '13:00',
       afternoonEnd: document.getElementById('sch-a-end')?.value || '17:00',
-      graceMinutes: parseInt(document.getElementById('sch-grace')?.value || '15', 10),
-      earlyLeaveMinutes: parseInt(document.getElementById('sch-early')?.value || '15', 10),
+      graceMinutes: gm,
+      lateGraceMin: gm,
+      earlyLeaveMinutes: em,
+      earlyLeaveMin: em,
     };
     saveData();
     updateGpsStatusBanner();
@@ -856,10 +876,13 @@
           <div class="qr-reticle"><span></span><div class="qr-laser-line"></div></div>
           <div class="qr-hud-top">
             <span class="qr-hud-pill">${engineBadge}</span>
-            <span class="qr-hud-pill" id="qr-hud-speed"><i class="fas fa-shield-halved" style="color:#34D399;"></i> 100% Verified</span>
+            <div style="display:flex;align-items:center;gap:5px;pointer-events:auto;">
+              <span class="qr-hud-pill" id="qr-hud-speed"><i class="fas fa-shield-halved" style="color:#34D399;"></i> 100%</span>
+              <button type="button" class="qr-expand-btn" onclick="window.smsToggleQrExpand()" title="ពង្រីក / បង្រួមកាមេរ៉ា"><i class="fas fa-expand"></i></button>
+            </div>
           </div>
           <div class="qr-hud-bottom">
-            <span class="qr-hud-pill" id="qr-hud-msg"><i class="fas fa-crosshairs"></i> ដាក់កាត QR សិស្សចូលមុខកាមេរ៉ា (ចាប់ស្កេនស្វ័យប្រវត្តិ)</span>
+            <span class="qr-hud-pill" id="qr-hud-msg"><i class="fas fa-crosshairs"></i> ដាក់កាត QR សិស្សមុខកាមេរ៉ា</span>
           </div>`;
 
         const vid = document.getElementById('qr-live-video');
@@ -953,10 +976,12 @@
     stopQrCameraIfRunning();
     const readerEl = document.getElementById('qr-camera-reader');
     if (readerEl) {
+      readerEl.classList.remove('qr-expanded');
       readerEl.innerHTML = `
-        <div style="text-align:center;padding:24px;color:#94A3B8;">
-          <i class="fas fa-qrcode" style="font-size:3rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
-          <div style="font-size:0.85rem;">ចុច «បើកកាមេរ៉ាស្កេន» ឬស្កេនដោយឧបករណ៍ USB QR Scanner</div>
+        <button type="button" class="qr-expand-btn" onclick="window.smsToggleQrExpand()" title="ពង្រីក / បង្រួមកាមេរ៉ា"><i class="fas fa-expand"></i></button>
+        <div style="text-align:center;padding:18px;color:#94A3B8;">
+          <i class="fas fa-qrcode" style="font-size:2.5rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
+          <div style="font-size:0.8rem;line-height:1.5;">ចុច «បើកកាមេរ៉ា» ឬប្រើ USB Scanner<br><small style="opacity:0.75;">Hardware AI + Dual-Pass 30 FPS</small></div>
         </div>`;
     }
     const stEl = document.getElementById('qr-cam-status');
@@ -988,6 +1013,8 @@
     _qrInFlight = true;
 
     const resultBox = document.getElementById('qr-scan-result-card');
+    // Auto-switch Option 5 right card back to Student Info view whenever a scan occurs
+    if (typeof window.smsSwitchQr5RightTab === 'function') window.smsSwitchQr5RightTab('info');
     try {
       const res = await fetch('/api/qr/scan', {
         method: 'POST',
@@ -1048,36 +1075,37 @@
 
       if (resultBox) {
         resultBox.innerHTML = `
-          <div style="padding:18px;border-radius:12px;background:#FFFFFF;border:1.5px solid #A7F3D0;box-shadow:0 4px 16px rgba(46,125,99,0.08);">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border);">
+          <div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:8px;text-align:left;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--border);">
               <div>${statusBadgeHtml(log.status)}</div>
-              <div style="font-size:0.82rem;color:var(--text-secondary);">
-                <i class="fas fa-clock official-icon"></i><strong>${log.scanTime}</strong> · ${log.date} (${log.sessionKey === 'morning' ? 'វគ្គព្រឹក' : 'វគ្គរសៀល'})
-                ${log.distanceMeters != null ? ` · <span style="color:var(--success);font-weight:600;"><i class="fas fa-location-dot"></i> ${log.distanceMeters}m</span>` : ''}
+              <div style="font-size:0.78rem;color:var(--text-secondary);">
+                <i class="fas fa-clock official-icon"></i><strong>${log.scanTime}</strong> · ${log.sessionKey === 'morning' ? 'ព្រឹក' : 'រសៀល'}
+                ${log.distanceMeters != null ? ` · <span style="color:var(--success);font-weight:700;"><i class="fas fa-location-dot"></i> ${log.distanceMeters}m</span>` : ''}
               </div>
             </div>
-            <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-              ${photoHtml}
-              <div style="flex:1;min-width:210px;font-size:0.86rem;line-height:1.75;">
-                <div style="font-family:'Moul','Khmer OS Muol',serif;font-size:1.1rem;color:var(--accent-dark);margin-bottom:4px;">${escapeHtml(st.nameKh || '')}</div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 14px;color:var(--text-primary);">
-                  <div><span style="color:var(--text-secondary);">ឈ្មោះឡាតាំង៖</span> <strong>${escapeHtml(st.nameEn || '-')}</strong></div>
-                  <div><span style="color:var(--text-secondary);">អត្តលេខ៖</span> <strong style="color:var(--accent-dark);">${escapeHtml(st.studentId || st.id)}</strong></div>
-                  <div><span style="color:var(--text-secondary);">ភេទ៖</span> <strong>${escapeHtml(st.gender || '-')}</strong></div>
-                  <div><span style="color:var(--text-secondary);">ថ្ងៃកំណើត៖</span> <strong>${escapeHtml(st.dob || '-')}</strong></div>
-                  <div><span style="color:var(--text-secondary);">ថ្នាក់ / បន្ទប់៖</span> <strong>${escapeHtml(getRoomLabel(st))}</strong></div>
-                  <div><span style="color:var(--text-secondary);">ទូរស័ព្ទអាណាព្យាបាល៖</span> <strong>${escapeHtml(guardianPhone)}</strong></div>
-                  <div style="grid-column:1/-1;"><span style="color:var(--text-secondary);">អាសយដ្ឋាន៖</span> <strong>${escapeHtml(st.address || '-')}</strong></div>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+              <img src="${avatarSrc}" alt="Photo" style="width:72px;height:90px;object-fit:${st.photo ? 'cover' : 'contain'};background:#fff;border-radius:10px;border:2px solid var(--accent);flex-shrink:0;">
+              <div style="flex:1;min-width:170px;font-size:0.8rem;line-height:1.6;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <span style="font-family:'Moul','Khmer OS Muol',serif;font-size:0.96rem;color:var(--accent-dark);">${escapeHtml(st.nameKh || '')}</span>
+                  <span class="room-pill">${escapeHtml(getRoomLabel(st))}</span>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:0.8rem;">
-                  <span style="padding:3px 9px;border-radius:6px;background:#ECFDF5;color:#065F46;">មករៀន៖ <strong>${stStats.present}</strong></span>
-                  <span style="padding:3px 9px;border-radius:6px;background:#FFFBEB;color:#92400E;">ចូលយឺត៖ <strong>${stStats.late}</strong></span>
-                  <span style="padding:3px 9px;border-radius:6px;background:#FEF2F2;color:#991B1B;">ចេញមុន៖ <strong>${stStats.earlyLeave}</strong></span>
-                  <span style="padding:3px 9px;border-radius:6px;background:#F0F9FF;color:#0369A1;">សុំច្បាប់៖ <strong>${stStats.permission}</strong></span>
-                  <span style="padding:3px 9px;border-radius:6px;background:#FEF2F2;color:#991B1B;">អវត្តមាន៖ <strong>${stStats.absent}</strong></span>
-                  <span style="padding:3px 9px;border-radius:6px;background:var(--accent-light);color:${adjColor};font-weight:700;">ពិន្ទុវត្តមានខែនេះ៖ ${adjText}</span>
+                <div style="color:var(--text-primary);margin-top:2px;">
+                  <span>អត្តលេខ៖ <strong style="color:var(--accent-dark);">${escapeHtml(st.studentId || st.id)}</strong></span> ·
+                  <span>ភេទ៖ <strong>${escapeHtml(st.gender || '-')}</strong></span> ·
+                  <span>អាណាព្យាបាល៖ <strong>${escapeHtml(guardianPhone)}</strong></span>
+                </div>
+                <div style="color:var(--text-secondary);font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(st.address || '')}">
+                  <i class="fas fa-location-dot" style="margin-right:3px;"></i>${escapeHtml(st.address || '-')}
                 </div>
               </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding-top:8px;border-top:1px dashed var(--border);font-size:0.74rem;text-align:center;">
+              <div style="padding:4px 4px;border-radius:7px;background:#ECFDF5;color:#065F46;">មក <strong>${stStats.present}</strong></div>
+              <div style="padding:4px 4px;border-radius:7px;background:#FFFBEB;color:#92400E;">យឺត <strong>${stStats.late}</strong></div>
+              <div style="padding:4px 4px;border-radius:7px;background:#F0F9FF;color:#0369A1;">ច្បាប់ <strong>${stStats.permission}</strong></div>
+              <div style="padding:4px 4px;border-radius:7px;background:#FEF2F2;color:#991B1B;">ឈប់ <strong>${stStats.absent}</strong></div>
+              <div style="padding:4px 4px;border-radius:7px;background:var(--accent-light);color:${adjColor};font-weight:700;">ពិន្ទុ ${adjText}</div>
             </div>
           </div>`;
       }
@@ -1092,13 +1120,73 @@
     }
   };
 
+  let _qrClockTimer = 0;
+
+  window.smsSwitchQr5RightTab = function (mode) {
+    const pInfo = document.getElementById('qr5-panel-info');
+    const pGps = document.getElementById('qr5-panel-gps');
+    const bInfo = document.getElementById('qr5-tab-info');
+    const bGps = document.getElementById('qr5-tab-gps');
+    const title = document.getElementById('qr5-right-title');
+    if (!pInfo || !pGps) return;
+    if (mode === 'gps') {
+      pInfo.style.display = 'none';
+      pGps.style.display = 'flex';
+      if (bInfo) bInfo.className = 'btn btn-secondary btn-sm';
+      if (bGps) bGps.className = 'btn btn-primary btn-sm';
+      if (title) title.innerHTML = '<i class="fas fa-shield-halved official-icon" style="color:var(--accent);"></i>កំណត់រង្វង់ GPS សាលា & ម៉ោងសិក្សា';
+    } else {
+      pGps.style.display = 'none';
+      pInfo.style.display = 'flex';
+      if (bGps) bGps.className = 'btn btn-secondary btn-sm';
+      if (bInfo) bInfo.className = 'btn btn-primary btn-sm';
+      if (title) title.innerHTML = '<i class="fas fa-id-badge official-icon" style="color:var(--accent);"></i>ព័ត៌មានសិស្សពេលស្កេនកាត QR';
+    }
+  };
+
+  window.smsToggleQrExpand = function () {
+    const wrap = document.getElementById('qr-camera-reader');
+    if (!wrap) return;
+    const expanded = wrap.classList.toggle('qr-expanded');
+    const btn = wrap.querySelector('.qr-expand-btn i');
+    if (btn) btn.className = expanded ? 'fas fa-compress' : 'fas fa-expand';
+  };
+
   async function refreshTodayQrLogTable() {
     const tbody = document.getElementById('qr-today-logs-body');
+    const statsEl = document.getElementById('qr5-today-stats');
     if (!tbody) return;
     const today = todayStr();
-    const logs = await fetchServerQrLogs(today);
+    const rawLogs = await fetchServerQrLogs(today);
+    const clsFilter = document.getElementById('qr-log-class-filter')?.value || '';
+
+    // Lookup student room label by id/code
+    const stById = {};
+    const stByCode = {};
+    (appData.students || []).forEach(st => {
+      stById[String(st.id)] = st;
+      if (st.studentId) stByCode[String(st.studentId).trim()] = st;
+    });
+
+    const enriched = (rawLogs || []).map(l => {
+      const st = stById[String(l.studentId)] || stByCode[String(l.studentCode || '').trim()] || null;
+      return { ...l, roomLabel: st ? getRoomLabel(st) : '—' };
+    });
+
+    const pCnt = enriched.filter(l => l.status === 'present' || l.status === 'checkout').length;
+    const lCnt = enriched.filter(l => l.status === 'late').length;
+    const eCnt = enriched.filter(l => l.status === 'early_leave').length;
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <span style="padding:3px 9px;border-radius:7px;background:#EFF6FF;color:#1E3A8A;font-weight:700;">សរុប៖ ${enriched.length}</span>
+        <span style="padding:3px 9px;border-radius:7px;background:#ECFDF5;color:#065F46;font-weight:700;">មកទាន់ម៉ោង៖ ${pCnt}</span>
+        <span style="padding:3px 9px;border-radius:7px;background:#FFFBEB;color:#92400E;font-weight:700;">ចូលយឺត៖ ${lCnt}</span>
+        ${eCnt ? `<span style="padding:3px 9px;border-radius:7px;background:#FEF2F2;color:#991B1B;font-weight:700;">ចេញមុន៖ ${eCnt}</span>` : ''}`;
+    }
+
+    const logs = clsFilter ? enriched.filter(l => l.roomLabel === clsFilter) : enriched;
     if (!logs || logs.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;"><i class="fas fa-qrcode official-icon"></i>មិនទាន់មានកំណត់ត្រាស្កេន QR ថ្ងៃនេះនៅឡើយទេ</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:20px;"><i class="fas fa-qrcode official-icon"></i>មិនទាន់មានកំណត់ត្រាស្កេន QR ថ្ងៃនេះនៅឡើយទេ</td></tr>`;
       return;
     }
     tbody.innerHTML = logs
@@ -1107,7 +1195,8 @@
       <tr>
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(l.studentCode || l.studentId)}</strong></td>
-        <td>${escapeHtml(l.studentName)}</td>
+        <td style="text-align:left;font-weight:600;">${escapeHtml(l.studentName)}</td>
+        <td><span class="room-pill">${escapeHtml(l.roomLabel)}</span></td>
         <td>${l.sessionKey === 'morning' ? '<i class="fas fa-sun official-icon" style="color:var(--warning);"></i>ព្រឹក' : '<i class="fas fa-cloud-sun official-icon" style="color:var(--accent);"></i>រសៀល'}</td>
         <td><strong>${escapeHtml(l.scanTime)}</strong></td>
         <td>${statusBadgeHtml(l.status)}</td>
@@ -1120,154 +1209,193 @@
   function renderAttendanceQrScanner() {
     ensureSmsDefaults();
     stopQrCameraIfRunning();
+    if (_qrClockTimer) { clearInterval(_qrClockTimer); _qrClockTimer = 0; }
+
     const geo = appData.settings.geofence;
     const sch = appData.settings.attendanceSchedule;
     const sampleStudent = (appData.students || [])[0];
+    const classLabels = getAllClassLabels();
 
     document.getElementById('main-content').innerHTML = `
-      <div class="page-header">
-        <h2 class="page-title"><i class="fas fa-qrcode official-icon" style="color:var(--accent);"></i>ស្កេនវត្តមានតាមកាត QR (Geofencing)</h2>
-        <div class="page-actions">
-          <button class="btn btn-secondary" onclick="navigate('students-cards')"><i class="fas fa-id-card official-icon"></i>ព្រីនកាត QR សិស្ស</button>
-          <button class="btn btn-primary" onclick="navigate('attendance-moeys-reports')"><i class="fas fa-file-contract official-icon"></i>របាយការណ៍ក្រសួង</button>
+      <div class="qr5-page">
+        <!-- Row 1: Compact Single-Line Header + Live Clock + Quick Links -->
+        <div class="qr5-header">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
+            <h2 class="page-title" style="margin:0;font-size:1.05rem;"><i class="fas fa-qrcode official-icon" style="color:var(--accent);"></i>ស្កេនវត្តមានតាមកាត QR (Geofencing)</h2>
+            <span id="qr-live-clock" style="padding:3px 10px;border-radius:8px;background:var(--bg-secondary);border:1px solid var(--border);font-family:monospace;font-size:0.8rem;font-weight:700;color:var(--accent-dark);">--:--:--</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="navigate('students-cards')"><i class="fas fa-id-card official-icon"></i>ព្រីនកាត QR សិស្ស</button>
+            <button class="btn btn-primary btn-sm" onclick="navigate('attendance-moeys-reports')"><i class="fas fa-file-contract official-icon"></i>របាយការណ៍ក្រសួង</button>
+          </div>
         </div>
-      </div>
 
-      <!-- Real-Time GPS Geofence Status Banner -->
-      <div id="qr-gps-banner" style="padding:12px 16px;border-radius:12px;border:1.5px solid var(--border);margin-bottom:18px;font-size:0.88rem;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
-        <i class="fas fa-satellite-dish official-icon"></i>កំពុងពិនិត្យទីតាំង GPS សាលារៀន...
-      </div>
+        <!-- Compact GPS Status Strip -->
+        <div id="qr-gps-banner" class="qr5-gps-strip">
+          <i class="fas fa-satellite-dish official-icon"></i>កំពុងពិនិត្យទីតាំង GPS សាលារៀន...
+        </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:20px;margin-bottom:22px;align-items:start;">
-        <!-- LEFT: QR Camera + Manual Scanner -->
-        <div class="shell-card">
-          <h3 class="section-title" style="margin-bottom:14px;"><i class="fas fa-camera official-icon" style="color:var(--accent);"></i>កាមេរ៉ាស្កេន QR កាតសិស្ស</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-            <div>
-              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">ប្រភេទស្កេន</label>
-              <select id="qr-action-mode" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);">
-                <option value="auto">ស្វ័យប្រវត្តិ (ចូល / ចេញ)</option>
-                <option value="check_in">ស្កេនចូលរៀន (Check-In / Late)</option>
-                <option value="check_out">ស្កេនចេញពីរៀន (Check-Out / Early)</option>
+        <!-- Row 2: OPTION 5 — EXACT EQUAL-HEIGHT 50/50 TOP CARDS -->
+        <div class="qr5-top-grid">
+          <!-- TOP-LEFT CARD: Horizontal Camera (58%) + Compact Vertical Controls (42%) -->
+          <div class="shell-card qr5-cam-card">
+            <div class="qr5-cam-col">
+              <div id="qr-camera-reader" class="qr-viewport-wrap qr5-viewport">
+                <button type="button" class="qr-expand-btn" onclick="window.smsToggleQrExpand()" title="ពង្រីក / បង្រួមកាមេរ៉ា"><i class="fas fa-expand"></i></button>
+                <div style="text-align:center;padding:18px;color:#94A3B8;">
+                  <i class="fas fa-qrcode" style="font-size:2.5rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
+                  <div style="font-size:0.8rem;line-height:1.5;">ចុច «បើកកាមេរ៉ា» ឬប្រើ USB Scanner<br><small style="opacity:0.75;">Hardware AI + Dual-Pass 30 FPS</small></div>
+                </div>
+              </div>
+              <div id="qr-cam-status" style="font-size:0.73rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                <i class="fas fa-shield-halved official-icon" style="color:var(--success);"></i>ផ្ទៀងផ្ទាត់ហត្ថលេខា FNV-1a ១០០% (០% កំហុស)
+              </div>
+            </div>
+
+            <div class="qr5-ctrl-col">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <select id="qr-action-mode" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);font-size:0.76rem;font-family:inherit;">
+                  <option value="auto">ស្វ័យប្រវត្តិ (ចូល/ចេញ)</option>
+                  <option value="check_in">ចូលរៀន (Check-In)</option>
+                  <option value="check_out">ចេញរៀន (Check-Out)</option>
+                </select>
+                <select id="qr-session-mode" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);font-size:0.76rem;font-family:inherit;">
+                  <option value="auto">វេនស្វ័យប្រវត្តិ</option>
+                  <option value="morning">ព្រឹក (${sch.morningStart}–${sch.morningEnd})</option>
+                  <option value="afternoon">រសៀល (${sch.afternoonStart}–${sch.afternoonEnd})</option>
+                </select>
+              </div>
+
+              <select id="qr-camera-select" onchange="window.smsSwitchQrCamera(this.value)" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);font-size:0.76rem;font-family:inherit;">
+                <option value="">កាមេរ៉ាស្វ័យប្រវត្តិ (ក្រោយ / HD)</option>
               </select>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" style="justify-content:center;padding:7px 8px;font-size:0.77rem;" onclick="window.smsStartQrCamera()"><i class="fas fa-video official-icon"></i>បើកកាមេរ៉ា</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;padding:7px 8px;font-size:0.77rem;" onclick="window.smsStopQrCamera()"><i class="fas fa-stop official-icon"></i>បិទកាមេរ៉ា</button>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;background:var(--bg-primary);border:1px solid var(--border);font-size:0.74rem;">
+                <i class="fas fa-magnifying-glass-plus" style="color:var(--accent);"></i>
+                <input type="range" min="1" max="3" step="0.2" value="1" oninput="window.smsSetQrZoom(this.value)" style="flex:1;min-width:45px;">
+                <span id="qr-zoom-val" style="font-weight:700;min-width:26px;">1.0×</span>
+                <button type="button" id="qr-torch-btn" class="btn btn-secondary btn-sm" style="padding:3px 7px;" onclick="window.smsToggleQrTorch()" title="Flash"><i class="fas fa-bolt"></i></button>
+                <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 7px;" onclick="window.smsToggleQrMirror()" title="Mirror"><i class="fas fa-left-right"></i></button>
+                <label class="btn btn-secondary btn-sm" style="padding:3px 7px;cursor:pointer;margin:0;" title="ស្កេនពីរូបភាព">
+                  <i class="fas fa-image"></i>
+                  <input type="file" accept="image/*" style="display:none;" onchange="window.smsScanQrFromFile(this)">
+                </label>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;padding:5px 6px;font-size:0.73rem;" onclick="window.smsSimulateInSchoolGps()"><i class="fas fa-location-crosshairs official-icon" style="color:var(--success);"></i>GPS ក្នុងសាលា</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;padding:5px 6px;font-size:0.73rem;color:var(--danger);" onclick="window.smsSimulateOutOfSchoolGps()"><i class="fas fa-ban official-icon"></i>តេស្តក្រៅរង្វង់</button>
+              </div>
+
+              <div style="margin-top:auto;padding-top:8px;border-top:1px dashed var(--border);">
+                <div style="display:flex;gap:6px;">
+                  <input type="text" id="qr-manual-input" placeholder="USB Scanner ឬអត្តលេខ (ឧ. ${sampleStudent ? escapeHtml(sampleStudent.studentId || sampleStudent.id) : '0001'})" style="flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);font-size:0.78rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();window.smsSubmitQrScan(undefined,'manual');}">
+                  <button type="button" class="btn btn-primary btn-sm" style="padding:7px 12px;" onclick="window.smsSubmitQrScan(undefined,'manual')"><i class="fas fa-check-to-slot"></i></button>
+                </div>
+                ${sampleStudent ? `<div style="margin-top:5px;font-size:0.72rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">សាកល្បង៖ <a href="#" onclick="event.preventDefault();window.smsSubmitQrScan('${escapeHtml(buildStudentQrPayload(sampleStudent))}','qr')" style="color:var(--accent);font-weight:700;"><i class="fas fa-bolt"></i> ${escapeHtml(sampleStudent.nameKh)} (${escapeHtml(sampleStudent.studentId || sampleStudent.id)})</a></div>` : ''}
+              </div>
             </div>
-            <div>
-              <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:4px;">វេនសិក្សា</label>
-              <select id="qr-session-mode" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);">
-                <option value="auto">ស្វ័យប្រវត្តិតាមម៉ោង</option>
-                <option value="morning">វគ្គព្រឹក (${sch.morningStart}–${sch.morningEnd})</option>
-                <option value="afternoon">វគ្គរសៀល (${sch.afternoonStart}–${sch.afternoonEnd})</option>
+          </div>
+
+          <!-- TOP-RIGHT CARD: EXACT SAME HEIGHT — Flip between Student Info & GPS/Schedule -->
+          <div class="shell-card qr5-info-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;margin-bottom:10px;border-bottom:1px solid var(--border);flex-wrap:wrap;">
+              <h3 id="qr5-right-title" class="section-title" style="margin:0;font-size:0.86rem;"><i class="fas fa-id-badge official-icon" style="color:var(--accent);"></i>ព័ត៌មានសិស្សពេលស្កេនកាត QR</h3>
+              <div style="display:flex;gap:5px;">
+                <button type="button" id="qr5-tab-info" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:0.74rem;" onclick="window.smsSwitchQr5RightTab('info')"><i class="fas fa-id-card official-icon"></i>ព័ត៌មានសិស្ស</button>
+                <button type="button" id="qr5-tab-gps" class="btn btn-secondary btn-sm" style="padding:4px 10px;font-size:0.74rem;" onclick="window.smsSwitchQr5RightTab('gps')"><i class="fas fa-shield-halved official-icon"></i>កំណត់ GPS & ម៉ោង</button>
+              </div>
+            </div>
+
+            <!-- Panel A: Student Scan Result -->
+            <div id="qr5-panel-info" style="display:flex;flex:1;align-items:center;justify-content:center;">
+              <div id="qr-scan-result-card" style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;color:var(--text-secondary);background:var(--bg-primary);border-radius:10px;border:1px dashed var(--border);">
+                <i class="fas fa-address-card" style="font-size:2.1rem;opacity:0.42;margin-bottom:8px;"></i>
+                <div style="font-size:0.82rem;max-width:360px;line-height:1.6;">ស្កេនកាត QR សិស្សដើម្បីបង្ហាញព័ត៌មានពេញលេញ (រូបថត, អត្តលេខ, ថ្នាក់/បន្ទប់, អាណាព្យាបាល, ម៉ោងចូល/ចេញ និងពិន្ទុវត្តមាន)</div>
+              </div>
+            </div>
+
+            <!-- Panel B: GPS Geofencing & Schedule Config (Inline Flip — ZERO height change!) -->
+            <div id="qr5-panel-gps" style="display:none;flex:1;flex-direction:column;justify-content:space-between;gap:8px;">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:0.8rem;cursor:pointer;">
+                <input type="checkbox" id="geo-enabled" ${geo.enabled ? 'checked' : ''} style="width:16px;height:16px;">
+                <span>បើកការចាក់សោ GPS Geofencing (ហាមស្កេនក្រៅរង្វង់សាលា)</span>
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;font-size:0.76rem;">
+                <div><label style="display:block;margin-bottom:2px;">Latitude</label><input type="number" step="0.000001" id="geo-lat" value="${geo.lat}" style="width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">Longitude</label><input type="number" step="0.000001" id="geo-lng" value="${geo.lng}" style="width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">រង្វង់ (ម៉ែត្រ)</label><input type="number" min="20" max="5000" id="geo-radius" value="${geo.radiusMeters}" style="width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--border);"></div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;font-size:0.74rem;">
+                <div><label style="display:block;margin-bottom:2px;">ចូលព្រឹក</label><input type="time" id="sch-m-start" value="${sch.morningStart}" style="width:100%;padding:5px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">ចេញព្រឹក</label><input type="time" id="sch-m-end" value="${sch.morningEnd}" style="width:100%;padding:5px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">ចូលរសៀល</label><input type="time" id="sch-a-start" value="${sch.afternoonStart}" style="width:100%;padding:5px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">ចេញរសៀល</label><input type="time" id="sch-a-end" value="${sch.afternoonEnd}" style="width:100%;padding:5px;border-radius:7px;border:1px solid var(--border);"></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:0.74rem;">
+                <div><label style="display:block;margin-bottom:2px;">អនុគ្រោះចូលយឺត (នាទី)</label><input type="number" min="0" max="60" id="sch-grace" value="${sch.graceMinutes}" style="width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--border);"></div>
+                <div><label style="display:block;margin-bottom:2px;">កំណត់ចេញមុនម៉ោង (នាទី)</label><input type="number" min="0" max="120" id="sch-early" value="${sch.earlyLeaveMinutes}" style="width:100%;padding:5px 7px;border-radius:7px;border:1px solid var(--border);"></div>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding-top:4px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshGps(true)"><i class="fas fa-crosshairs official-icon"></i>យកទីតាំងបច្ចុប្បន្នជាសាលា</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.smsSaveGeofenceAndSchedule()"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុកការកំណត់</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: BOTTOM HALF — FULL-WIDTH OFFICIAL TABLE (Visible on MacBook 100%!) -->
+        <div class="shell-card qr5-table-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h3 class="section-title" style="margin:0;font-size:0.88rem;"><i class="fas fa-list-check official-icon" style="color:var(--accent);"></i>កំណត់ត្រាស្កេន QR ថ្ងៃនេះ (${todayStr()})</h3>
+              <div id="qr5-today-stats" style="display:flex;gap:6px;flex-wrap:wrap;font-size:0.74rem;"></div>
+            </div>
+            <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <select id="qr-log-class-filter" onchange="window.smsRefreshQrLogsBtn()" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border);font-family:inherit;font-size:0.78rem;background:var(--bg-primary);">
+                <option value="">គ្រប់ថ្នាក់ទាំងអស់</option>
+                ${classLabels.map(lbl => `<option value="${escapeHtml(lbl)}">${escapeHtml(lbl)}</option>`).join('')}
               </select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshQrLogsBtn()"><i class="fas fa-rotate official-icon"></i>ផ្ទុកឡើងវិញ</button>
             </div>
           </div>
-
-          <div id="qr-camera-reader" class="qr-viewport-wrap">
-            <div style="text-align:center;padding:24px;color:#94A3B8;">
-              <i class="fas fa-qrcode" style="font-size:3rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
-              <div style="font-size:0.85rem;">ចុច «បើកកាមេរ៉ាស្កេន» ឬស្កេនដោយឧបករណ៍ USB QR Scanner</div>
-            </div>
+          <div class="table-wrapper" style="flex:1;overflow:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ល.រ</th>
+                  <th>អត្តលេខ</th>
+                  <th>គោត្តនាម-នាម</th>
+                  <th>ថ្នាក់ / បន្ទប់</th>
+                  <th>វេន</th>
+                  <th>ម៉ោងស្កេន</th>
+                  <th>ស្ថានភាព (ចូល/ចេញ/យឺត/មុនម៉ោង)</th>
+                  <th>GPS Geofence</th>
+                </tr>
+              </thead>
+              <tbody id="qr-today-logs-body">
+                <tr><td colspan="8" style="text-align:center;padding:18px;color:var(--text-secondary);">កំពុងផ្ទុក...</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div id="qr-cam-status" style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;"></div>
-
-          <div class="qr-cam-toolbar">
-            <select id="qr-camera-select" onchange="window.smsSwitchQrCamera(this.value)" style="flex:1;min-width:155px;padding:6px 8px;border-radius:7px;border:1px solid var(--border);font-family:inherit;font-size:0.78rem;background:var(--bg-secondary);">
-              <option value="">កាមេរ៉ាស្វ័យប្រវត្តិ (ក្រោយ / HD)</option>
-            </select>
-            <label style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
-              <i class="fas fa-magnifying-glass-plus" style="color:var(--accent);"></i>
-              <input type="range" min="1" max="3" step="0.2" value="1" oninput="window.smsSetQrZoom(this.value)" style="width:72px;">
-              <span id="qr-zoom-val" style="font-weight:700;min-width:28px;">1.0×</span>
-            </label>
-            <button type="button" id="qr-torch-btn" class="btn btn-secondary btn-sm" onclick="window.smsToggleQrTorch()" title="បើក/បិទភ្លើង Flash"><i class="fas fa-bolt"></i></button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsToggleQrMirror()" title="បង្វិលកាមេរ៉ាឆ្វេង-ស្តាំ"><i class="fas fa-left-right"></i></button>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0;" title="ស្កេនពីរូបថតកាត QR ក្នុងទូរស័ព្ទ ឬកុំព្យូទ័រ">
-              <i class="fas fa-image official-icon"></i>ស្កេនពីរូបភាព
-              <input type="file" accept="image/*" style="display:none;" onchange="window.smsScanQrFromFile(this)">
-            </label>
-          </div>
-
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.smsStartQrCamera()"><i class="fas fa-video official-icon"></i>បើកកាមេរ៉ាស្កេន (30 FPS)</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsStopQrCamera()"><i class="fas fa-stop official-icon"></i>បិទកាមេរ៉ា</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsSimulateInSchoolGps()"><i class="fas fa-location-crosshairs official-icon"></i>GPS ក្នុងសាលា</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.smsSimulateOutOfSchoolGps()"><i class="fas fa-ban official-icon"></i>សាកល្បងក្រៅរង្វង់</button>
-          </div>
-
-          <div style="border-top:1px dashed var(--border);padding-top:12px;">
-            <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:6px;"><i class="fas fa-barcode official-icon"></i>ស្កេនដោយ USB Scanner ឬវាយអត្តលេខ / QR Token</label>
-            <div style="display:flex;gap:8px;">
-              <input type="text" id="qr-manual-input" placeholder="ស្កេនកាត QR ឬវាយអត្តលេខសិស្ស (ឧ. ${sampleStudent ? escapeHtml(sampleStudent.studentId || sampleStudent.id) : '0009'})" style="flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid var(--border);" onkeydown="if(event.key==='Enter'){event.preventDefault();window.smsSubmitQrScan(undefined,'manual');}">
-              <button type="button" class="btn btn-primary" onclick="window.smsSubmitQrScan(undefined,'manual')"><i class="fas fa-check-to-slot official-icon"></i>ស្កេន</button>
-            </div>
-            ${sampleStudent ? `<div style="margin-top:8px;font-size:0.78rem;color:var(--text-secondary);">សាកល្បងរហ័ស៖ <a href="#" onclick="event.preventDefault();window.smsSubmitQrScan('${escapeHtml(buildStudentQrPayload(sampleStudent))}','qr')" style="color:var(--accent);font-weight:600;"><i class="fas fa-bolt"></i> ស្កេនសិស្ស ${escapeHtml(sampleStudent.nameKh)} (${escapeHtml(sampleStudent.studentId || sampleStudent.id)})</a></div>` : ''}
-          </div>
-        </div>
-
-        <!-- RIGHT: Student Profile Result + Geofence Config -->
-        <div style="display:flex;flex-direction:column;gap:18px;">
-          <div class="shell-card">
-            <h3 class="section-title" style="margin-bottom:12px;"><i class="fas fa-id-badge official-icon" style="color:var(--accent);"></i>ព័ត៌មានសិស្សពេលស្កេនកាត QR</h3>
-            <div id="qr-scan-result-card" style="padding:22px;text-align:center;color:var(--text-secondary);background:var(--bg-primary);border-radius:10px;border:1px dashed var(--border);">
-              <i class="fas fa-address-card" style="font-size:2.2rem;opacity:0.45;margin-bottom:8px;display:block;"></i>
-              ស្កេនកាត QR សិស្សដើម្បីបង្ហាញព័ត៌មានពេញលេញ (រូបថត, អត្តលេខ, ថ្នាក់, អាណាព្យាបាល, ម៉ោងចូល/ចេញ និងពិន្ទុវត្តមាន)
-            </div>
-          </div>
-
-          <div class="shell-card">
-            <h3 class="section-title" style="margin-bottom:12px;"><i class="fas fa-shield-halved official-icon" style="color:var(--accent);"></i>កំណត់រង្វង់ GPS សាលា (Anti-Home Scan) & ម៉ោងសិក្សា</h3>
-            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:600;font-size:0.86rem;cursor:pointer;">
-              <input type="checkbox" id="geo-enabled" ${geo.enabled ? 'checked' : ''} style="width:17px;height:17px;">
-              <span>បើកការចាក់សោ GPS Geofencing (ហាមស្កេនក្រៅរង្វង់សាលា)</span>
-            </label>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;font-size:0.8rem;">
-              <div><label>Latitude</label><input type="number" step="0.000001" id="geo-lat" value="${geo.lat}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>Longitude</label><input type="number" step="0.000001" id="geo-lng" value="${geo.lng}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>រង្វង់ (ម៉ែត្រ)</label><input type="number" min="20" max="5000" id="geo-radius" value="${geo.radiusMeters}" style="width:100%;padding:7px;border-radius:7px;border:1px solid var(--border);"></div>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;font-size:0.78rem;">
-              <div><label>ចូលព្រឹក</label><input type="time" id="sch-m-start" value="${sch.morningStart}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>ចេញព្រឹក</label><input type="time" id="sch-m-end" value="${sch.morningEnd}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>ចូលរសៀល</label><input type="time" id="sch-a-start" value="${sch.afternoonStart}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>ចេញរសៀល</label><input type="time" id="sch-a-end" value="${sch.afternoonEnd}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:0.78rem;">
-              <div><label>អនុគ្រោះចូលយឺត (នាទី)</label><input type="number" min="0" max="60" id="sch-grace" value="${sch.graceMinutes}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-              <div><label>កំណត់ចេញមុនម៉ោង (នាទី)</label><input type="number" min="0" max="120" id="sch-early" value="${sch.earlyLeaveMinutes}" style="width:100%;padding:6px;border-radius:7px;border:1px solid var(--border);"></div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshGps(true)"><i class="fas fa-crosshairs official-icon"></i>យកទីតាំងបច្ចុប្បន្នជាសាលា</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.smsSaveGeofenceAndSchedule()"><i class="fas fa-floppy-disk official-icon"></i>រក្សាទុកការកំណត់</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Today's Live QR Scan Log -->
-      <div class="shell-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-          <h3 class="section-title" style="margin:0;"><i class="fas fa-list-check official-icon" style="color:var(--accent);"></i>កំណត់ត្រាស្កេន QR ថ្ងៃនេះ (${todayStr()})</h3>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.smsRefreshQrLogsBtn()"><i class="fas fa-rotate official-icon"></i>ផ្ទុកឡើងវិញ</button>
-        </div>
-        <div class="table-wrapper">
-          <table>
-            <thead>
-              <tr>
-                <th>ល.រ</th>
-                <th>អត្តលេខ</th>
-                <th>គោត្តនាម-នាម</th>
-                <th>វេន</th>
-                <th>ម៉ោងស្កេន</th>
-                <th>ស្ថានភាព (ចូល/ចេញ/យឺត/មុនម៉ោង)</th>
-                <th>GPS Geofence</th>
-              </tr>
-            </thead>
-            <tbody id="qr-today-logs-body">
-              <tr><td colspan="7" style="text-align:center;padding:18px;color:var(--text-secondary);">កំពុងផ្ទុក...</td></tr>
-            </tbody>
-          </table>
         </div>
       </div>
     `;
+
+    // Start live digital clock on QR page
+    const tickClock = () => {
+      const el = document.getElementById('qr-live-clock');
+      if (!el) { if (_qrClockTimer) { clearInterval(_qrClockTimer); _qrClockTimer = 0; } return; }
+      const d = new Date();
+      el.textContent = d.toTimeString().slice(0, 8);
+    };
+    tickClock();
+    _qrClockTimer = setInterval(tickClock, 1000);
 
     // Initialize GPS & today logs
     if (_currentGps.lat === null) {
