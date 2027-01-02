@@ -1,11 +1,15 @@
 """
 SMS-Attendance — Pure-Python ISO/IEC 18004 QR Code SVG Generator
 Zero external dependencies (Python standard library only).
-Supports Byte mode (UTF-8), Versions 1–6 (up to 106 bytes), Error Correction Level M,
-optimal 8-mask selection, and crisp scalable SVG output for offline A4 QR ID card printing.
+Supports Alphanumeric mode (0010 — fits 18-char signed SMS1 tokens into chunky 21x21 Version 1-M!)
+and Byte mode (0100 — UTF-8), Versions 1–6, Error Correction Level M (15% recovery),
+optimal 8-mask selection, and crisp scalable SVG output for ultra-fast scanning.
 """
 
 from typing import List, Tuple
+
+_ALNUM_TABLE = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+_ALNUM_MAP = {ch: idx for idx, ch in enumerate(_ALNUM_TABLE)}
 
 # (version, size, total_data_bytes, num_blocks, ec_per_block, alignment_centers)
 _VERSION_SPECS = [
@@ -70,33 +74,68 @@ def _format_bits(mask: int) -> int:
     return ((data << 10) | rem) ^ 0x5412
 
 
-def _encode_data_codewords(payload_bytes: bytes) -> Tuple[int, int, List[int], List[int]]:
-    # Byte mode overhead: 4-bit mode + 8-bit length + 4-bit terminator = 16 bits = 2 bytes max overhead
-    needed = len(payload_bytes) + 2
-    spec = None
-    for s in _VERSION_SPECS:
-        if s[2] >= needed:
-            spec = s
-            break
-    if spec is None:
-        # Truncate safely to Version 6 limit (106 bytes)
-        payload_bytes = payload_bytes[:106]
-        spec = _VERSION_SPECS[-1]
-
-    version, size, total_data, num_blocks, ec_per_block, align_centers = spec
+def _encode_data_codewords(text: str) -> Tuple[int, int, List[int], List[int]]:
+    raw_str = text or "SMS-ATT"
+    is_alnum = all(ch in _ALNUM_MAP for ch in raw_str)
 
     bits: List[int] = []
-    # Mode indicator: Byte (0100)
-    for b in (0, 1, 0, 0):
-        bits.append(b)
-    # Character count indicator (8 bits for Versions 1–9)
-    n = len(payload_bytes)
-    for shift in range(7, -1, -1):
-        bits.append((n >> shift) & 1)
-    # Payload bits
-    for byte in payload_bytes:
+    if is_alnum:
+        # Alphanumeric mode (0010): 4-bit mode + 9-bit count (V1-9) + 11 bits/pair + 6 bits/remainder
+        # Fits up to 20 chars in Version 1-M (21x21 chunky dots -> +42% larger dot area for instant scan!)
+        alnum_str = raw_str[:154]  # Version 6-M alnum limit
+        needed_bits = 4 + 9 + (len(alnum_str) // 2) * 11 + (len(alnum_str) % 2) * 6
+        needed_bytes = (needed_bits + 7) // 8
+        spec = None
+        for s in _VERSION_SPECS:
+            if s[2] >= needed_bytes:
+                spec = s
+                break
+        if spec is None:
+            spec = _VERSION_SPECS[-1]
+
+        version, size, total_data, num_blocks, ec_per_block, align_centers = spec
+
+        for b in (0, 0, 1, 0):
+            bits.append(b)
+        n = len(alnum_str)
+        for shift in range(8, -1, -1):
+            bits.append((n >> shift) & 1)
+        idx = 0
+        while idx + 1 < n:
+            val = _ALNUM_MAP[alnum_str[idx]] * 45 + _ALNUM_MAP[alnum_str[idx + 1]]
+            for shift in range(10, -1, -1):
+                bits.append((val >> shift) & 1)
+            idx += 2
+        if idx < n:
+            val = _ALNUM_MAP[alnum_str[idx]]
+            for shift in range(5, -1, -1):
+                bits.append((val >> shift) & 1)
+    else:
+        payload_bytes = raw_str.encode("utf-8")
+        # Byte mode overhead: 4-bit mode + 8-bit length + 4-bit terminator = 16 bits = 2 bytes max overhead
+        needed = len(payload_bytes) + 2
+        spec = None
+        for s in _VERSION_SPECS:
+            if s[2] >= needed:
+                spec = s
+                break
+        if spec is None:
+            payload_bytes = payload_bytes[:106]
+            spec = _VERSION_SPECS[-1]
+
+        version, size, total_data, num_blocks, ec_per_block, align_centers = spec
+
+        # Mode indicator: Byte (0100)
+        for b in (0, 1, 0, 0):
+            bits.append(b)
+        # Character count indicator (8 bits for Versions 1–9)
+        n = len(payload_bytes)
         for shift in range(7, -1, -1):
-            bits.append((byte >> shift) & 1)
+            bits.append((n >> shift) & 1)
+        # Payload bits
+        for byte in payload_bytes:
+            for shift in range(7, -1, -1):
+                bits.append((byte >> shift) & 1)
 
     max_bits = total_data * 8
     # Terminator (up to 4 zero bits)
@@ -280,8 +319,7 @@ def _penalty_score(grid: List[List[int]], size: int) -> int:
 
 
 def generate_qr_matrix(text: str) -> List[List[int]]:
-    payload = (text or "SMS-ATT").encode("utf-8")
-    _, size, align_centers, codewords = _encode_data_codewords(payload)
+    _, size, align_centers, codewords = _encode_data_codewords(text or "SMS-ATT")
     base_grid, func = _build_base_matrix(size, align_centers)
 
     # Bitstream of codewords

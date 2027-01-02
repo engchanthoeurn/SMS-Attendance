@@ -283,16 +283,26 @@ def _save_admin_app_data(db_path: str, app_data: dict):
 
 
 def _build_qr_payload(st: dict) -> str:
-    code = str(st.get("studentId") or st.get("id") or "0000").strip()
-    sig = hashlib.sha256(f"{code}:{QR_SECRET_SALT}".encode("utf-8")).hexdigest()[:8].upper()
-    return f"SMS-ATT|v1|{code}|{sig}"
+    code = str(st.get("studentId") or st.get("id") or "0000").strip().upper()
+    # Deterministic 32-bit FNV-1a signature matching frontend buildStudentQrPayload() & server.py /api/qr/scan
+    # Pure Alphanumeric "SMS1:<code>:<8-HEX>" -> encodes into chunky 21x21 QR Version 1-M for instant scan!
+    h = 2166136261
+    for ch in (code + "|SMS_ATT_2026"):
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xFFFFFFFF
+    sig = f"{h:08X}"
+    return f"SMS1:{code}:{sig}"
 
 
 def _find_student(app_data: dict, query: str):
     q = (query or "").strip()
     if not q:
         return None
-    if q.startswith("SMS-ATT|"):
+    if q.startswith("SMS1:"):
+        parts = q.split(":")
+        if len(parts) >= 2:
+            q = parts[1].strip()
+    elif q.startswith("SMS-ATT|"):
         parts = q.split("|")
         if len(parts) >= 3:
             q = parts[2].strip()

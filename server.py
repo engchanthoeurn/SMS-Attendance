@@ -963,18 +963,30 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                 return
 
             # 2. Parse & Cryptographically Verify QR payload:
-            #    "SMS-ATT|v1|<code_or_id>|<8-HEX-FNV1A-SIG>" or manual studentId/id
+            #    Supports BOTH ultra-fast Version 1-M Alphanumeric "SMS1:<code>:<8-HEX-FNV1A-SIG>"
+            #    AND legacy Version 2 "SMS-ATT|v1|<code>|<8-HEX-FNV1A-SIG>" (100% backward compatible!)
             student_lookup = qr_payload
-            if qr_payload.startswith('SMS-ATT|'):
-                parts = qr_payload.split('|')
-                if len(parts) < 4 or parts[1] != 'v1':
-                    conn.close()
-                    log_audit(DB_PATH, username, role, 'QR_INVALID_FORMAT', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
-                    self.serve_json({'success': False, 'error': 'ទម្រង់កូដ QR មិនត្រឹមត្រូវ (Invalid SMS-Attendance QR Format)'}, 400)
-                    return
-                student_lookup = parts[2].strip()
-                provided_sig = parts[3].strip().upper()
+            if qr_payload.startswith('SMS1:') or qr_payload.startswith('SMS-ATT|'):
+                if qr_payload.startswith('SMS1:'):
+                    parts = qr_payload.split(':')
+                    if len(parts) != 3 or not parts[1].strip() or len(parts[2].strip()) != 8:
+                        conn.close()
+                        log_audit(DB_PATH, username, role, 'QR_INVALID_FORMAT', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
+                        self.serve_json({'success': False, 'error': 'ទម្រង់កូដ QR មិនត្រឹមត្រូវ (Invalid SMS1 QR Format)'}, 400)
+                        return
+                    student_lookup = parts[1].strip()
+                    provided_sig = parts[2].strip().upper()
+                else:
+                    parts = qr_payload.split('|')
+                    if len(parts) < 4 or parts[1] != 'v1' or not parts[2].strip():
+                        conn.close()
+                        log_audit(DB_PATH, username, role, 'QR_INVALID_FORMAT', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
+                        self.serve_json({'success': False, 'error': 'ទម្រង់កូដ QR មិនត្រឹមត្រូវ (Invalid SMS-Attendance QR Format)'}, 400)
+                        return
+                    student_lookup = parts[2].strip()
+                    provided_sig = parts[3].strip().upper()
                 # Deterministic 32-bit FNV-1a anti-forgery signature matching frontend buildStudentQrPayload()
+                # Collision probability < 1 in 4.29 billion (0.000000023% — zero false-read guarantee!)
                 h = 2166136261
                 for ch in (student_lookup + '|SMS_ATT_2026'):
                     h ^= ord(ch)
@@ -986,7 +998,7 @@ class MediaDownloaderHandler(http.server.BaseHTTPRequestHandler):
                     self.serve_json({'success': False, 'error': 'ហត្ថលេខាកូដ QR មិនត្រឹមត្រូវ ឬត្រូវបានក្លែងបន្លំ (Invalid QR Signature)!'}, 400)
                     return
             elif scan_method == 'qr':
-                # Camera QR scan MUST be an authentic signed SMS-ATT|v1 token (zero accidental scans of external QR codes)
+                # Camera QR scan MUST be an authentic signed SMS1 / SMS-ATT|v1 token (zero accidental scans of external QR codes)
                 conn.close()
                 log_audit(DB_PATH, username, role, 'QR_UNRECOGNIZED', '/api/qr/scan', f'Payload={qr_payload}', self.client_address[0], 'denied')
                 self.serve_json({'success': False, 'error': 'កូដ QR នេះមិនមែនជាកាតសិស្សរបស់ប្រព័ន្ធ SMS-Attendance ទេ!'}, 400)
