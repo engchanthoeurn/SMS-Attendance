@@ -615,7 +615,7 @@
         </div>
 
         <!-- 3. Exact 5-Row Full-Width Student Info (BIG 7.5-8.2pt Edge-to-Edge like Reference Card!) -->
-        <div class="sc-info" style="position:relative;z-index:1;font-size:7.6pt;line-height:1.48;color:#0f172a;padding:0 0.1mm;display:flex;flex-direction:column;gap:0.1mm;">
+        <div class="sc-info" style="position:relative;z-index:1;font-size:7.6pt;line-height:1.42;color:#0f172a;padding:0 0.1mm;display:flex;flex-direction:column;gap:0.08mm;">
           <div style="overflow:visible;">
             <div class="sc-fit-line" data-min-px="7.5" data-origin="left center" style="display:flex;align-items:baseline;justify-content:space-between;white-space:nowrap;font-size:${nameLabelPt}pt;padding-top:0.1mm;">
               <span>គោត្តនាម នាម ៖ <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${nameMoulPt}pt;color:#0D47A1;">${escapeHtml(nameKh)}</span></span>
@@ -660,8 +660,8 @@
               <div style="line-height:1.14;margin-top:-0.25mm;overflow:visible;text-align:center;">
                 <span class="sc-fit-line" data-min-px="6.2" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:5.4pt;color:#0f172a;">${escapeHtml(solarLine)}</span>
               </div>
-              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.9pt;color:#0f172a;margin-top:0.15mm;line-height:1.26;overflow:visible;">នាយកសាលា</div>
-              <div style="height:8.2mm;"></div>
+              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.9pt;color:#0f172a;margin-top:0.1mm;line-height:1.24;overflow:visible;">នាយកសាលា</div>
+              <div style="height:6.3mm;"></div>
               <div style="overflow:visible;text-align:center;line-height:1.28;">
                 <span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${princPt}pt;color:#DC2626;white-space:nowrap;">${escapeHtml(displayPrincipal)}</span>
               </div>

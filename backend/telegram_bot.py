@@ -625,7 +625,7 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .sc-qrbox {{ flex: 0 0 17.5mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.45mm 0.45mm 0.35mm; text-align: center; background: #fff; }}
   .sc-qr svg {{ width: 16.3mm; height: 16.3mm; display: block; margin: 0 auto; }}
   .sc-qrlabel {{ font-size: 3.6pt; font-weight: 800; color: #1565c0; margin-top: 0.18mm; line-height: 1; }}
-  .sc-info {{ position: relative; z-index: 1; font-size: 7.6pt; line-height: 1.48; padding: 0 0.1mm; display: flex; flex-direction: column; gap: 0.1mm; }}
+  .sc-info {{ position: relative; z-index: 1; font-size: 7.6pt; line-height: 1.42; padding: 0 0.1mm; display: flex; flex-direction: column; gap: 0.08mm; }}
   .sc-info b {{ color: #1565c0; }}
   .sc-info .blue-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #0d47a1; }}
   .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.1mm; margin-top: auto; align-items: flex-end; padding-top: 0.2mm; }}
@@ -638,7 +638,7 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .sc-asstud .green-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #15803d; }}
   .sc-date {{ font-size: 4.85pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.35mm; }}
   .sc-date-solar {{ font-size: 5.4pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.25mm; }}
-  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: 0.15mm; line-height: 1.26; margin-bottom: 8.2mm; }}
+  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: 0.1mm; line-height: 1.24; margin-bottom: 6.3mm; }}
   .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; line-height: 1.28; }}
   @media print {{ body {{ background: #fff; padding: 0; }} .toolbar {{ display: none; }} }}
 </style>
