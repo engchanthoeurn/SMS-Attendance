@@ -453,6 +453,7 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
       <div class="sc-head">
         <div class="sc-kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
         <div class="sc-motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        <div style="text-align:center;line-height:0;margin:0.5mm auto 0.6mm;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:26mm;max-width:85%;height:auto;display:inline-block;"></div>
         <div class="sc-dept">{dept} {prov}</div>
         <div class="sc-school">{school}</div>
       </div>
@@ -591,6 +592,7 @@ def generate_student_bulletin_html(app_data: dict, st: dict, rank_info: dict, to
     <div class="head">
       <div class="moul" style="font-size:1.05rem;">ព្រះរាជាណាចក្រកម្ពុជា</div>
       <div class="moul" style="font-size:0.85rem;color:#334155;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+      <div style="text-align:center;line-height:0;margin:4px auto 6px;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:170px;max-width:85%;height:auto;display:inline-block;"></div>
       <div style="margin-top:6px;color:#1d4ed8;font-weight:700;">{dept} {prov} · {school}</div>
       <h2 class="moul" style="color:#1e3a8a;margin:10px 0 4px;">ព្រឹត្តិបត្រពិន្ទុសិស្ស (ភ្ជាប់វត្តមាន MoEYS)</h2>
       <div style="font-size:0.88rem;color:#475569;">ឆ្នាំសិក្សា {year}</div>
@@ -696,7 +698,9 @@ def generate_moeys_report_html(app_data: dict, period: str, students: list) -> b
 <body>
   <div class="no-print" style="margin-bottom:10px;text-align:right;"><button onclick="window.print()" style="background:#1e3a8a;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:700;">🖨️ ព្រីន / PDF (A4 Landscape)</button></div>
   <div style="text-align:center;margin-bottom:12px;">
-    <div class="moul">ព្រះរាជាណាចក្រកម្ពុជា — ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+    <div class="moul">ព្រះរាជាណាចក្រកម្ពុជា</div>
+    <div class="moul" style="font-size:0.88rem;color:#334155;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+    <div style="text-align:center;line-height:0;margin:4px auto 6px;"><img src="{DEFAULT_WEB_APP_URL}/images/tacteing-divider.png" alt="Tacteing" style="width:170px;max-width:85%;height:auto;display:inline-block;"></div>
     <div style="color:#1d4ed8;font-weight:700;margin-top:4px;">{dept} {prov} · {school}</div>
     <h2 class="moul" style="color:#1e3a8a;margin:6px 0;">របាយការណ៍វត្តមាន និងពិន្ទុសិស្សស្តង់ដារក្រសួង ({period_kh})</h2>
   </div>

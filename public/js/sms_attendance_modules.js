@@ -110,6 +110,57 @@
     return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;background:${m.bg};color:${m.color};border:1px solid ${m.border};"><i class="fas ${m.icon}"></i>${m.label}</span>`;
   }
 
+  // Official Khmer Tacteing Ornamental Divider (Image 1 transparent PNG — zero broken font glyphs!)
+  function tacteingDividerHtml(widthCss = '170px', marginCss = '3px auto 5px') {
+    const base = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : '';
+    return `<div class="tacteing-ornament" style="text-align:center;line-height:0;margin:${marginCss};"><img src="${base}/images/tacteing-divider.png" alt="Tacteing" style="width:${widthCss};max-width:88%;height:auto;display:inline-block;object-fit:contain;"></div>`;
+  }
+
+  function normalizeTacteingInPrintHtml(rawHtml) {
+    if (typeof rawHtml !== 'string' || !rawHtml) return rawHtml;
+    let out = rawHtml;
+    const isCard = out.includes('class="scard"') || out.includes('sc-div');
+    const divHtml = isCard ? tacteingDividerHtml('26mm', '0.5mm auto 0.6mm') : tacteingDividerHtml('170px', '3px auto 6px');
+
+    // 1. Replace .sc-div / .tacteing / inline Tacteing font-family elements (e.g. c333 / 333 / ━━━◈━━━ / ៚)
+    out = out.replace(/<(div|span|p)([^>]*class="[^"]*(?:tacteing|sc-div|motto-div|kh-div|ornament)[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
+    out = out.replace(/<(div|span|p)([^>]*style="[^"]*tacteing[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
+    // 2. Replace garbled Tacteing fallback characters right below ជាតិ សាសនា ព្រះមហាក្សត្រ
+    out = out.replace(/(ជាតិ\s*សាសនា\s*ព្រះមហាក្សត្រ<\/(?:div|p|span|h\d)>)\s*<(div|p|span)[^>]*>\s*(?:[cC@]?3{2,6}|[៚~*\-_=━◈◆•·\s]{1,20})\s*<\/\2>/gi, `$1\n${divHtml}`);
+    return out;
+  }
+
+  // Intercept print preview iframe srcdoc & popup document.write so EVERY print form in the system uses the crisp Tacteing ornament
+  try {
+    const srcdocDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc');
+    if (srcdocDesc && srcdocDesc.set && !window._smsTacteingPatchedIframe) {
+      window._smsTacteingPatchedIframe = true;
+      Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
+        configurable: true,
+        get() { return srcdocDesc.get.call(this); },
+        set(val) { return srcdocDesc.set.call(this, normalizeTacteingInPrintHtml(val)); },
+      });
+    }
+    const origOpen = window.open;
+    if (typeof origOpen === 'function' && !window._smsTacteingPatchedOpen) {
+      window._smsTacteingPatchedOpen = true;
+      window.open = function (...args) {
+        const w = origOpen.apply(this, args);
+        try {
+          if (w && w.document && typeof w.document.write === 'function') {
+            const origWrite = w.document.write.bind(w.document);
+            w.document.write = function (markup) {
+              return origWrite(normalizeTacteingInPrintHtml(markup));
+            };
+          }
+        } catch (e) {}
+        return w;
+      };
+    }
+  } catch (e) {}
+
   // ============================================================================
   // 1. UPGRADE PRINTABLE STUDENT ID CARDS WITH EMBEDDED SCANNABLE QR CODE
   // ============================================================================
@@ -117,6 +168,8 @@
     const _origStudentCardHtml = window.studentCardHtml;
     window.studentCardHtml = function (st) {
       let html = _origStudentCardHtml(st);
+      // Replace simple divider with official Khmer Tacteing ornament
+      html = html.replace(/<div class="sc-div">[\s\S]*?<\/div>/i, tacteingDividerHtml('26mm', '0.5mm auto 0.5mm'));
       const qrUrl = buildStudentQrImageUrl(st, 140);
       const qrBox = `
         <div style="flex:0 0 auto;width:17.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:0.3mm solid #1565c0;border-radius:1.1mm;padding:0.8mm;box-shadow:0 0.2mm 0.8mm rgba(15,23,42,0.08);">
@@ -772,7 +825,7 @@
           <div>
             <div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            <div style="text-align:center;">៚</div>
+            ${tacteingDividerHtml('170px', '3px auto 4px')}
           </div>
         </div>
         <h2>របាយការណ៍បូកសរុបវត្តមានសិស្ស (${escapeHtml(range.label)})</h2>
@@ -1097,7 +1150,7 @@
       <div class="doc">
         <div class="head">
           <div><div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')}</div><div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div></div>
-          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div></div>
+          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${tacteingDividerHtml('170px', '3px auto 4px')}</div>
         </div>
         <h2>តារាងពិន្ទុប្រឡងភ្ជាប់ជាមួយវត្តមានសិស្ស (MoEYS Standard)</h2>
         <div style="text-align:center;font-size:12px;">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · វគ្គពិន្ទុ៖ ${escapeHtml(periodKey)} · ខែវត្តមាន៖ ${escapeHtml(attMonth || 'សរុបទាំងអស់')} · មេគុណសរុប៖ ${effectiveCoef}</div>
@@ -1899,6 +1952,41 @@
       return out;
     };
   }
+
+  // Also replace any broken on-page Tacteing glyphs (e.g., c333 / Tacteing font) in #main-content previews
+  function replaceOnPageTacteing() {
+    try {
+      const root = document.getElementById('main-content');
+      if (!root) return;
+      root.querySelectorAll('.tacteing, .motto-div, .kh-div, .sc-div, [style*="Tacteing"], [style*="tacteing"]').forEach(el => {
+        if (el.querySelector('img[src*="tacteing-divider"]')) return;
+        const w = el.classList.contains('sc-div') ? '26mm' : '170px';
+        el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:${w};max-width:88%;height:auto;display:inline-block;object-fit:contain;">`;
+        el.style.fontFamily = 'inherit';
+        el.style.lineHeight = '0';
+      });
+      // Catch raw c333 / C333 / @333 fallback text nodes directly after ជាតិ សាសនា ព្រះមហាក្សត្រ
+      root.querySelectorAll('div, p, span').forEach(el => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || '').trim();
+        if (/^(?:[cC@]?3{2,6}|៚|━━━◈━━━)$/.test(txt)) {
+          const prev = el.previousElementSibling;
+          const prevTxt = prev ? (prev.textContent || '') : '';
+          if (prevTxt.includes('ព្រះមហាក្សត្រ') || prevTxt.includes('កម្ពុជា')) {
+            el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:170px;max-width:88%;height:auto;display:inline-block;object-fit:contain;">`;
+            el.style.lineHeight = '0';
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
+  try {
+    const mcNode = document.getElementById('main-content');
+    if (mcNode && typeof MutationObserver === 'function') {
+      new MutationObserver(() => replaceOnPageTacteing()).observe(mcNode, { childList: true, subtree: true });
+    }
+  } catch (e) {}
 
   // Sync custom uploaded school logo into browser tab Favicon automatically
   function syncDynamicFavicon() {
