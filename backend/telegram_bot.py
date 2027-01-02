@@ -617,29 +617,29 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 7.8pt; color: #0f172a; white-space: nowrap; padding-top: 0.15mm; }}
   .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.2pt; color: #1e293b; white-space: nowrap; }}
   .sc-dept {{ font-family: 'Moul', serif; font-weight: 400; color: #1565c0; white-space: nowrap; }}
-  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.0mm; margin: 0.65mm 0 0.55mm; }}
+  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.0mm; margin: 0.55mm 0 0.5mm; }}
   .sc-title-left {{ flex: 1; min-width: 0; text-align: center; line-height: 1.35; }}
-  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 9.3pt; color: #1565c0; white-space: nowrap; padding-top: 0.15mm; }}
-  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.6pt; color: #0f172a; margin-top: 0.55mm; white-space: nowrap; }}
+  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 9.1pt; color: #1565c0; white-space: nowrap; padding-top: 0.15mm; }}
+  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.5pt; color: #0f172a; margin-top: 0.55mm; white-space: nowrap; }}
   .sc-cls {{ font-family: 'Moul', serif; font-weight: 400; color: #1e3a8a; white-space: nowrap; margin-top: 0.25mm; }}
-  .sc-qrbox {{ flex: 0 0 15.6mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.35mm 0.35mm 0.25mm; text-align: center; background: #fff; }}
-  .sc-qr svg {{ width: 14.5mm; height: 14.5mm; display: block; margin: 0 auto; }}
-  .sc-qrlabel {{ font-size: 3.5pt; font-weight: 800; color: #1565c0; margin-top: 0.15mm; line-height: 1; }}
-  .sc-info {{ position: relative; z-index: 1; font-size: 7.6pt; line-height: 1.50; padding: 0 0.1mm; display: flex; flex-direction: column; gap: 0.15mm; }}
+  .sc-qrbox {{ flex: 0 0 17.5mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.45mm 0.45mm 0.35mm; text-align: center; background: #fff; }}
+  .sc-qr svg {{ width: 16.3mm; height: 16.3mm; display: block; margin: 0 auto; }}
+  .sc-qrlabel {{ font-size: 3.6pt; font-weight: 800; color: #1565c0; margin-top: 0.18mm; line-height: 1; }}
+  .sc-info {{ position: relative; z-index: 1; font-size: 7.6pt; line-height: 1.48; padding: 0 0.1mm; display: flex; flex-direction: column; gap: 0.1mm; }}
   .sc-info b {{ color: #1565c0; }}
   .sc-info .blue-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #0d47a1; }}
-  .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.1mm; margin-top: auto; align-items: flex-end; padding-top: 0.3mm; }}
+  .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.1mm; margin-top: auto; align-items: flex-end; padding-top: 0.2mm; }}
   .sc-pwrap {{ flex: 0 0 18.2mm; border: 0.32mm solid #1e293b; background: #fff; display: flex; flex-direction: column; }}
   .sc-id {{ text-align: center; font-size: 6.6pt; font-weight: 700; color: #1565c0; padding: 0.28mm 0; border-bottom: 0.25mm solid #94a3b8; line-height: 1.15; }}
   .sc-photo {{ width: 100%; height: 21.2mm; overflow: hidden; background: #eff6ff; }}
   .sc-photo img {{ width: 100%; height: 100%; display: block; }}
-  .sc-sign {{ position: relative; flex: 1; min-width: 0; text-align: center; line-height: 1.25; }}
-  .sc-asstud {{ font-weight: 700; color: #0f172a; line-height: 1.38; padding-top: 0.2mm; overflow: visible; }}
+  .sc-sign {{ position: relative; flex: 1; min-width: 0; text-align: center; line-height: 1.15; }}
+  .sc-asstud {{ font-weight: 700; color: #0f172a; line-height: 1.25; padding-top: 0.15mm; overflow: visible; }}
   .sc-asstud .green-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #15803d; }}
-  .sc-date {{ font-size: 4.85pt; color: #0f172a; line-height: 1.28; overflow: visible; margin-top: 0.2mm; }}
-  .sc-date-solar {{ font-size: 5.4pt; color: #0f172a; line-height: 1.28; overflow: visible; margin-top: 0.1mm; }}
-  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: 0.3mm; line-height: 1.32; margin-bottom: 4.4mm; }}
-  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; line-height: 1.32; }}
+  .sc-date {{ font-size: 4.85pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.35mm; }}
+  .sc-date-solar {{ font-size: 5.4pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.25mm; }}
+  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: 0.15mm; line-height: 1.26; margin-bottom: 8.2mm; }}
+  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; line-height: 1.28; }}
   @media print {{ body {{ background: #fff; padding: 0; }} .toolbar {{ display: none; }} }}
 </style>
 </head>
