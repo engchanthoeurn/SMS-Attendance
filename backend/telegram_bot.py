@@ -634,12 +634,12 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .sc-photo {{ width: 100%; height: 21.2mm; overflow: hidden; background: #eff6ff; }}
   .sc-photo img {{ width: 100%; height: 100%; display: block; }}
   .sc-sign {{ position: relative; flex: 1; min-width: 0; text-align: center; line-height: 1.15; }}
-  .sc-asstud {{ font-weight: 700; color: #0f172a; line-height: 1.25; padding-top: 0.15mm; overflow: visible; }}
+  .sc-asstud {{ font-weight: 700; color: #0f172a; line-height: 1.1; padding-top: 0.15mm; overflow: visible; }}
   .sc-asstud .green-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #15803d; }}
-  .sc-date {{ font-size: 4.85pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.35mm; }}
-  .sc-date-solar {{ font-size: 5.4pt; color: #0f172a; line-height: 1.14; overflow: visible; margin-top: -0.25mm; }}
-  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: 0.1mm; line-height: 1.24; margin-bottom: 6.3mm; }}
-  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; line-height: 1.28; }}
+  .sc-date {{ font-size: 4.85pt; color: #0f172a; line-height: 1.0; overflow: visible; margin-top: -1.15mm; }}
+  .sc-date-solar {{ font-size: 5.4pt; color: #0f172a; line-height: 1.0; overflow: visible; margin-top: -1.05mm; }}
+  .sc-dir {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.9pt; color: #0f172a; margin-top: -0.25mm; line-height: 1.2; margin-bottom: 9.0mm; }}
+  .sc-princ {{ font-family: 'Moul', serif; font-weight: 400; color: #dc2626; white-space: nowrap; line-height: 1.25; }}
   @media print {{ body {{ background: #fff; padding: 0; }} .toolbar {{ display: none; }} }}
 </style>
 </head>

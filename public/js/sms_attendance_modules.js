@@ -651,18 +651,18 @@
             ${stampSrc ? `<img src="${stampSrc}" alt="Stamp" style="position:absolute;left:-4.0mm;bottom:0.6mm;width:21.5mm;height:21.5mm;object-fit:contain;opacity:0.82;pointer-events:none;z-index:2;mix-blend-mode:multiply;">` : ''}
             ${sigSrc ? `<img src="${sigSrc}" alt="Signature" style="position:absolute;right:2.4mm;bottom:3.4mm;width:18.5mm;height:9.2mm;object-fit:contain;pointer-events:none;z-index:3;mix-blend-mode:multiply;">` : ''}
             <div style="position:relative;z-index:1;overflow:visible;">
-              <div style="line-height:1.25;padding-top:0.15mm;overflow:visible;text-align:center;">
-                <span class="sc-fit-line" data-min-px="6.8" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:${asStudentPt}pt;font-weight:700;color:#0f172a;">ជាសិស្ស <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${Math.max(5.5, Math.round((asStudentPt - 0.15) * 10) / 10)}pt;color:#15803d;">${escapeHtml(school)}</span></span>
+              <div style="line-height:1.1;padding-top:0.15mm;overflow:visible;text-align:center;">
+                <span class="sc-fit-line" data-min-px="6.8" data-origin="center" style="display:inline-block;line-height:1.1;white-space:nowrap;font-size:${asStudentPt}pt;font-weight:700;color:#0f172a;">ជាសិស្ស <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${Math.max(5.5, Math.round((asStudentPt - 0.15) * 10) / 10)}pt;color:#15803d;">${escapeHtml(school)}</span></span>
               </div>
-              <div style="line-height:1.14;margin-top:-0.35mm;overflow:visible;text-align:center;">
-                <span class="sc-fit-line" data-min-px="6.0" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:4.85pt;color:#0f172a;">${escapeHtml(lunarLine)}</span>
+              <div style="line-height:1.0;margin-top:-1.15mm;overflow:visible;text-align:center;">
+                <span class="sc-fit-line" data-min-px="6.0" data-origin="center" style="display:inline-block;line-height:1.0;white-space:nowrap;font-size:4.85pt;color:#0f172a;">${escapeHtml(lunarLine)}</span>
               </div>
-              <div style="line-height:1.14;margin-top:-0.25mm;overflow:visible;text-align:center;">
-                <span class="sc-fit-line" data-min-px="6.2" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:5.4pt;color:#0f172a;">${escapeHtml(solarLine)}</span>
+              <div style="line-height:1.0;margin-top:-1.05mm;overflow:visible;text-align:center;">
+                <span class="sc-fit-line" data-min-px="6.2" data-origin="center" style="display:inline-block;line-height:1.0;white-space:nowrap;font-size:5.4pt;color:#0f172a;">${escapeHtml(solarLine)}</span>
               </div>
-              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.9pt;color:#0f172a;margin-top:0.1mm;line-height:1.24;overflow:visible;">នាយកសាលា</div>
-              <div style="height:6.3mm;"></div>
-              <div style="overflow:visible;text-align:center;line-height:1.28;">
+              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.9pt;color:#0f172a;margin-top:-0.25mm;line-height:1.2;overflow:visible;">នាយកសាលា</div>
+              <div style="height:9.0mm;"></div>
+              <div style="overflow:visible;text-align:center;line-height:1.25;">
                 <span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${princPt}pt;color:#DC2626;white-space:nowrap;">${escapeHtml(displayPrincipal)}</span>
               </div>
             </div>
