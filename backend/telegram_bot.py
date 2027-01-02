@@ -18,6 +18,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import sqlite3
 import urllib.error
 import urllib.parse
@@ -445,11 +446,32 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
     class_line = f"ថ្នាក់ទី {cls} ({room})" if room else f"ថ្នាក់ទី {cls}"
     parents = st.get("parents") or {}
 
-    def _fit_pt(text: str, base_pt: float, min_pt: float, thresh: int) -> float:
-        n = len((text or "").strip())
-        if n <= thresh:
+    def _khmer_visual_len(text: str) -> float:
+        s = (text or "").strip()
+        if not s:
+            return 0.0
+        cleaned = re.sub(r"\u17d2\u179a", "r", s)
+        cleaned = re.sub(r"\u17d2[\u1780-\u17a2]", "", cleaned)
+        cleaned = re.sub(r"[\u17b7-\u17bd\u17c6\u17c9-\u17d1\u17d3\u17dd]", "", cleaned)
+        units = 0.0
+        for ch in cleaned:
+            if ch == " ":
+                units += 0.38
+            elif ch == "r":
+                units += 0.45
+            elif ("\u17b6" == ch) or ("\u17be" <= ch <= "\u17c5") or ch in ("\u17c7", "\u17c8"):
+                units += 0.55
+            elif ch.isascii():
+                units += 0.55
+            else:
+                units += 1.0
+        return round(units, 1)
+
+    def _fit_pt(text: str, base_pt: float, min_pt: float, thresh: float) -> float:
+        v = _khmer_visual_len(text)
+        if v <= thresh:
             return base_pt
-        return max(min_pt, round(base_pt * (thresh / n), 1))
+        return max(min_pt, round(base_pt * (thresh / v), 1))
 
     father = (parents.get("fatherName") or "-").strip()
     mother = (parents.get("motherName") or "-").strip()
@@ -458,17 +480,18 @@ def _single_qr_card_markup(app_data: dict, st: dict) -> str:
     pob = (st.get("pob") or st.get("birthPlace") or st.get("address") or "ខេត្តកំពង់ចាម").strip()
     cur_addr = (st.get("address") or st.get("currentAddress") or st.get("pob") or st.get("birthPlace") or "ខេត្តកំពង់ចាម").strip()
 
-    name_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 7.2, 5.6, 27)
-    name_moul_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 7.6, 5.8, 27)
-    pob_pt = _fit_pt(f"ទីកន្លែងកំណើត ៖ {pob}", 7.0, 5.1, 32)
-    addr_pt = _fit_pt(f"អាសយដ្ឋានបច្ចុប្បន្ន ៖ {cur_addr}", 6.9, 5.0, 34)
-    parents_pt = _fit_pt(f"ឪពុកឈ្មោះ ៖ {father}  ម្តាយឈ្មោះ ៖ {mother}", 7.0, 4.9, 32)
+    name_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 7.8, 6.4, 24)
+    name_moul_pt = _fit_pt(f"គោត្តនាម នាម ៖ {name_kh} ភេទ ៖ {gender}", 8.2, 6.6, 24)
+    pob_pt = _fit_pt(f"ទីកន្លែងកំណើត ៖ {pob}", 7.6, 6.0, 25)
+    addr_pt = _fit_pt(f"អាសយដ្ឋានបច្ចុប្បន្ន ៖ {cur_addr}", 7.5, 5.8, 26)
+    parents_pt = _fit_pt(f"ឪពុកឈ្មោះ ៖ {father}  ម្តាយឈ្មោះ ៖ {mother}", 7.6, 5.9, 25)
     as_student_full = f"ជាសិស្ស {school}"
-    as_student_pt = _fit_pt(as_student_full, 6.4, 5.2, 24)
-    as_student_sx = max(0.84, round(29 / len(as_student_full), 2)) if len(as_student_full) > 29 else 1.0
-    princ_pt = _fit_pt(principal, 7.0, 5.3, 18)
-    dept_pt = _fit_pt(dept_line, 5.6, 4.6, 33)
-    class_pt = _fit_pt(class_line, 6.4, 5.2, 18)
+    as_student_pt = _fit_pt(as_student_full, 6.9, 5.8, 19)
+    as_vlen = _khmer_visual_len(as_student_full)
+    as_student_sx = max(0.84, round(20.0 / as_vlen, 2)) if as_vlen > 20.0 else 1.0
+    princ_pt = _fit_pt(principal, 7.6, 6.0, 15)
+    dept_pt = _fit_pt(dept_line, 6.0, 5.2, 26)
+    class_pt = _fit_pt(class_line, 6.8, 5.8, 15)
 
     today = datetime.date.today()
     solar_months = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"]
@@ -591,18 +614,18 @@ def generate_printable_qr_cards_html(app_data: dict, students: list, title: str)
   .sc-logo {{ width: 11.2mm; height: 11.2mm; flex: 0 0 11.2mm; border-radius: 50%; overflow: hidden; border: 0.28mm solid rgba(21,101,192,0.38); background: #fff; }}
   .sc-logo img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
   .sc-htxt {{ flex: 1; min-width: 0; text-align: center; line-height: 1.42; }}
-  .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 7.4pt; color: #0f172a; white-space: nowrap; padding-top: 0.25mm; }}
-  .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.0pt; color: #1e293b; white-space: nowrap; }}
+  .sc-kingdom {{ font-family: 'Moul', serif; font-weight: 400; font-size: 7.8pt; color: #0f172a; white-space: nowrap; padding-top: 0.2mm; }}
+  .sc-motto {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.3pt; color: #1e293b; white-space: nowrap; }}
   .sc-dept {{ font-family: 'Moul', serif; font-weight: 400; color: #1565c0; white-space: nowrap; }}
-  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.0mm; margin: 0.85mm 0 0.75mm; }}
-  .sc-title-left {{ flex: 1; min-width: 0; text-align: center; line-height: 1.52; }}
-  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 9.1pt; color: #1565c0; white-space: nowrap; padding-top: 0.25mm; }}
-  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.5pt; color: #0f172a; margin-top: 0.15mm; white-space: nowrap; }}
+  .sc-title-row {{ position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1.0mm; margin: 0.75mm 0 0.65mm; }}
+  .sc-title-left {{ flex: 1; min-width: 0; text-align: center; line-height: 1.48; }}
+  .sc-title {{ font-family: 'Moul', serif; font-weight: 400; font-size: 9.7pt; color: #1565c0; white-space: nowrap; padding-top: 0.2mm; }}
+  .sc-sub {{ font-family: 'Moul', serif; font-weight: 400; font-size: 6.8pt; color: #0f172a; margin-top: 0.1mm; white-space: nowrap; }}
   .sc-cls {{ font-family: 'Moul', serif; font-weight: 400; color: #1e3a8a; white-space: nowrap; }}
-  .sc-qrbox {{ flex: 0 0 15.8mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.4mm 0.4mm 0.3mm; text-align: center; background: #fff; }}
-  .sc-qr svg {{ width: 14.7mm; height: 14.7mm; display: block; margin: 0 auto; }}
-  .sc-qrlabel {{ font-size: 3.5pt; font-weight: 800; color: #1565c0; margin-top: 0.2mm; line-height: 1; }}
-  .sc-info {{ position: relative; z-index: 1; font-size: 7.1pt; line-height: 1.66; padding: 0 0.15mm; display: flex; flex-direction: column; gap: 0.15mm; }}
+  .sc-qrbox {{ flex: 0 0 15.6mm; border: 0.35mm solid #1565c0; border-radius: 1.2mm; padding: 0.38mm 0.38mm 0.28mm; text-align: center; background: #fff; }}
+  .sc-qr svg {{ width: 14.5mm; height: 14.5mm; display: block; margin: 0 auto; }}
+  .sc-qrlabel {{ font-size: 3.5pt; font-weight: 800; color: #1565c0; margin-top: 0.18mm; line-height: 1; }}
+  .sc-info {{ position: relative; z-index: 1; font-size: 7.6pt; line-height: 1.64; padding: 0 0.1mm; display: flex; flex-direction: column; gap: 0.25mm; }}
   .sc-info b {{ color: #1565c0; }}
   .sc-info .blue-moul {{ font-family: 'Moul', serif; font-weight: 400; color: #0d47a1; }}
   .sc-bottom {{ position: relative; z-index: 1; display: flex; gap: 1.0mm; margin-top: auto; align-items: flex-end; padding-top: 0.5mm; }}
