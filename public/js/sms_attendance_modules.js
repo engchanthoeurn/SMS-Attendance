@@ -584,40 +584,40 @@
     const classPt = autoFitCardPt(classLine, 6.8, 5.8, 15);
 
     return `
-      <div class="scard" style="position:relative;width:63mm;height:88mm;background:#ffffff;border:0.65mm solid #1565C0;border-radius:1.8mm;padding:1.4mm 1.7mm 1.2mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;font-family:'Siemreap','Khmer OS Siemreap','Noto Sans Khmer',sans-serif;color:#0f172a;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+      <div class="scard" style="position:relative;width:63mm;height:88mm;background:#ffffff;border:0.65mm solid #1565C0;border-radius:1.8mm;padding:1.3mm 1.7mm 1.2mm;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;font-family:'Siemreap','Khmer OS Siemreap','Noto Sans Khmer',sans-serif;color:#0f172a;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
         <!-- Subtle Center School Emblem / Custom Background Watermark -->
         ${wmOpacity > 0 ? `<img src="${wmLogoSrc}" onerror="this.style.display='none'" alt="" aria-hidden="true" style="position:absolute;top:56%;left:50%;transform:translate(-50%,-50%);width:40mm;height:40mm;object-fit:contain;border-radius:50%;opacity:${wmOpacity};pointer-events:none;z-index:0;">` : ''}
 
         <!-- 1. Official Header (Round Logo Left + National Motto + Tacteing + Department) -->
-        <div style="position:relative;z-index:1;display:flex;align-items:center;gap:1.2mm;padding-bottom:0.85mm;border-bottom:0.45mm solid #1565C0;">
-          <div class="sc-emb" style="width:11.0mm;height:11.0mm;flex:0 0 11.0mm;border-radius:50%;overflow:hidden;background:#fff;border:0.28mm solid rgba(21,101,192,0.38);display:flex;align-items:center;justify-content:center;">
+        <div style="position:relative;z-index:1;display:flex;align-items:center;gap:1.2mm;padding-bottom:0.75mm;border-bottom:0.45mm solid #1565C0;">
+          <div class="sc-emb" style="width:10.8mm;height:10.8mm;flex:0 0 10.8mm;border-radius:50%;overflow:hidden;background:#fff;border:0.28mm solid rgba(21,101,192,0.38);display:flex;align-items:center;justify-content:center;">
             <img src="${logoSrc}" onerror="this.onerror=null;this.src='Logo.png';" alt="Logo" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">
           </div>
-          <div style="flex:1;min-width:0;text-align:center;line-height:1.38;">
-            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:7.8pt;color:#0f172a;white-space:nowrap;padding-top:0.2mm;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.3pt;color:#1e293b;white-space:nowrap;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            ${tacteingDividerHtml('17.5mm', '0.25mm auto 0.3mm')}
-            <div style="overflow:visible;text-align:center;"><span class="sc-fit-line" data-min-px="6.5" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${deptPt}pt;color:#1565C0;white-space:nowrap;">${escapeHtml(deptLine)}</span></div>
+          <div style="flex:1;min-width:0;text-align:center;line-height:1.25;">
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:7.8pt;color:#0f172a;white-space:nowrap;padding-top:0.15mm;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.2pt;color:#1e293b;white-space:nowrap;margin-top:0.15mm;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${tacteingDividerHtml('17.5mm', '0.2mm auto 0.2mm')}
+            <div style="overflow:visible;text-align:center;line-height:1.28;"><span class="sc-fit-line" data-min-px="6.5" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${deptPt}pt;color:#1565C0;white-space:nowrap;">${escapeHtml(deptLine)}</span></div>
           </div>
         </div>
 
         <!-- 2. Option 2 Title Pocket: BIG Official Moul Title (Left) + Crisp 14.5mm ISO QR Code (Right) -->
-        <div style="position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:1.0mm;margin:0.75mm 0 0.65mm;">
-          <div style="flex:1;min-width:0;text-align:center;line-height:1.48;">
-            <div style="overflow:visible;"><span class="sc-fit-line" data-min-px="9.5" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:9.7pt;color:#1565C0;white-space:nowrap;padding-top:0.2mm;">បណ្ណសម្គាល់ខ្លួនសិស្ស</span></div>
-            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.8pt;color:#0f172a;margin-top:0.1mm;white-space:nowrap;">ឆ្នាំសិក្សា ${escapeHtml(schoolYear)}</div>
-            <div style="overflow:visible;"><span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${classPt}pt;color:#1E3A8A;white-space:nowrap;">${escapeHtml(classLine)}</span></div>
+        <div style="position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:1.0mm;margin:0.65mm 0 0.55mm;">
+          <div style="flex:1;min-width:0;text-align:center;line-height:1.35;">
+            <div style="overflow:visible;line-height:1.38;"><span class="sc-fit-line" data-min-px="9.5" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:9.3pt;color:#1565C0;white-space:nowrap;padding-top:0.15mm;">បណ្ណសម្គាល់ខ្លួនសិស្ស</span></div>
+            <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.6pt;color:#0f172a;margin-top:0.55mm;white-space:nowrap;line-height:1.3;">ឆ្នាំសិក្សា ${escapeHtml(schoolYear)}</div>
+            <div style="overflow:visible;margin-top:0.25mm;line-height:1.3;"><span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${classPt}pt;color:#1E3A8A;white-space:nowrap;">${escapeHtml(classLine)}</span></div>
           </div>
-          <div style="flex:0 0 15.6mm;border:0.35mm solid #1565C0;border-radius:1.2mm;padding:0.38mm 0.38mm 0.28mm;background:#ffffff;text-align:center;box-shadow:0 0.2mm 0.8mm rgba(21,101,192,0.12);">
+          <div style="flex:0 0 15.6mm;border:0.35mm solid #1565C0;border-radius:1.2mm;padding:0.35mm 0.35mm 0.25mm;background:#ffffff;text-align:center;box-shadow:0 0.2mm 0.8mm rgba(21,101,192,0.12);">
             <img src="${qrUrl}" alt="QR" style="width:14.5mm;height:14.5mm;display:block;margin:0 auto;object-fit:contain;image-rendering:crisp-edges;image-rendering:pixelated;background:#ffffff;">
-            <div style="font-size:3.5pt;font-weight:800;color:#1565C0;margin-top:0.18mm;line-height:1;letter-spacing:0.2pt;">SMS-ATT QR</div>
+            <div style="font-size:3.5pt;font-weight:800;color:#1565C0;margin-top:0.15mm;line-height:1;letter-spacing:0.2pt;">SMS-ATT QR</div>
           </div>
         </div>
 
         <!-- 3. Exact 5-Row Full-Width Student Info (BIG 7.5-8.2pt Edge-to-Edge like Reference Card!) -->
-        <div class="sc-info" style="position:relative;z-index:1;font-size:7.6pt;line-height:1.64;color:#0f172a;padding:0 0.1mm;display:flex;flex-direction:column;gap:0.25mm;">
+        <div class="sc-info" style="position:relative;z-index:1;font-size:7.6pt;line-height:1.50;color:#0f172a;padding:0 0.1mm;display:flex;flex-direction:column;gap:0.15mm;">
           <div style="overflow:visible;">
-            <div class="sc-fit-line" data-min-px="7.5" data-origin="left center" style="display:flex;align-items:baseline;justify-content:space-between;white-space:nowrap;font-size:${nameLabelPt}pt;padding-top:0.15mm;">
+            <div class="sc-fit-line" data-min-px="7.5" data-origin="left center" style="display:flex;align-items:baseline;justify-content:space-between;white-space:nowrap;font-size:${nameLabelPt}pt;padding-top:0.1mm;">
               <span>គោត្តនាម នាម ៖ <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${nameMoulPt}pt;color:#0D47A1;">${escapeHtml(nameKh)}</span></span>
               <span style="flex-shrink:0;margin-left:1.2mm;">ភេទ ៖ <strong style="color:#1565C0;">${escapeHtml(gender)}</strong></span>
             </div>
@@ -636,34 +636,34 @@
           </div>
         </div>
 
-        <!-- 4. Bottom Section (100% Reference Proportions + Official Stamp & Signature — ZERO Clipping!) -->
-        <div class="sc-bottom" style="position:relative;z-index:1;margin-top:auto;display:flex;gap:1.1mm;align-items:flex-end;padding-top:0.4mm;">
+        <!-- 4. Bottom Section (100% Reference Proportions + Official Stamp & Signature — ZERO Vertical/Horizontal Clipping!) -->
+        <div class="sc-bottom" style="position:relative;z-index:1;margin-top:auto;display:flex;gap:1.1mm;align-items:flex-end;padding-top:0.3mm;">
           <!-- Unified ID + Photo Frame -->
           <div style="flex:0 0 18.2mm;border:0.32mm solid #1e293b;background:#ffffff;display:flex;flex-direction:column;">
-            <div style="text-align:center;font-size:6.7pt;font-weight:700;color:#1565C0;padding:0.35mm 0;border-bottom:0.25mm solid #94a3b8;line-height:1.18;white-space:nowrap;">ID:${escapeHtml(code)}</div>
-            <div style="width:100%;height:21.6mm;overflow:hidden;background:#eff6ff;display:flex;align-items:center;justify-content:center;">
+            <div style="text-align:center;font-size:6.6pt;font-weight:700;color:#1565C0;padding:0.28mm 0;border-bottom:0.25mm solid #94a3b8;line-height:1.15;white-space:nowrap;">ID:${escapeHtml(code)}</div>
+            <div style="width:100%;height:21.2mm;overflow:hidden;background:#eff6ff;display:flex;align-items:center;justify-content:center;">
               <img src="${avatarSrc}" alt="Photo" style="width:100%;height:100%;object-fit:${hasCustomPhoto ? 'cover' : 'contain'};display:block;">
             </div>
           </div>
 
           <!-- Right Signature Block with Official Stamp & Signature Overlay -->
-          <div style="position:relative;flex:1;min-width:0;text-align:center;line-height:1.46;padding-bottom:0.1mm;">
-            ${stampSrc ? `<img src="${stampSrc}" alt="Stamp" style="position:absolute;left:-4.2mm;bottom:0.2mm;width:22.0mm;height:22.0mm;object-fit:contain;opacity:0.82;pointer-events:none;z-index:2;mix-blend-mode:multiply;">` : ''}
-            ${sigSrc ? `<img src="${sigSrc}" alt="Signature" style="position:absolute;right:2.6mm;bottom:2.8mm;width:17.8mm;height:8.5mm;object-fit:contain;pointer-events:none;z-index:3;mix-blend-mode:multiply;">` : ''}
+          <div style="position:relative;flex:1;min-width:0;text-align:center;line-height:1.25;padding-bottom:0.2mm;">
+            ${stampSrc ? `<img src="${stampSrc}" alt="Stamp" style="position:absolute;left:-4.0mm;bottom:0.2mm;width:21.5mm;height:21.5mm;object-fit:contain;opacity:0.82;pointer-events:none;z-index:2;mix-blend-mode:multiply;">` : ''}
+            ${sigSrc ? `<img src="${sigSrc}" alt="Signature" style="position:absolute;right:2.6mm;bottom:2.6mm;width:17.5mm;height:8.2mm;object-fit:contain;pointer-events:none;z-index:3;mix-blend-mode:multiply;">` : ''}
             <div style="position:relative;z-index:1;overflow:visible;">
-              <div style="line-height:1.65;padding-top:0.5mm;margin-top:-0.35mm;overflow:visible;text-align:center;">
+              <div style="line-height:1.38;padding-top:0.2mm;overflow:visible;text-align:center;">
                 <span class="sc-fit-line" data-min-px="6.8" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:${asStudentPt}pt;font-weight:700;color:#0f172a;">ជាសិស្ស <span style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${Math.max(5.5, Math.round((asStudentPt - 0.15) * 10) / 10)}pt;color:#15803d;">${escapeHtml(school)}</span></span>
               </div>
-              <div style="line-height:1.42;overflow:visible;text-align:center;margin-top:0.1mm;">
-                <span class="sc-fit-line" data-min-px="6.0" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:4.95pt;color:#0f172a;">${escapeHtml(lunarLine)}</span>
+              <div style="line-height:1.28;overflow:visible;text-align:center;margin-top:0.2mm;">
+                <span class="sc-fit-line" data-min-px="6.0" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:4.85pt;color:#0f172a;">${escapeHtml(lunarLine)}</span>
               </div>
-              <div style="line-height:1.42;overflow:visible;text-align:center;">
-                <span class="sc-fit-line" data-min-px="6.2" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:5.5pt;color:#0f172a;">${escapeHtml(solarLine)}</span>
+              <div style="line-height:1.28;overflow:visible;text-align:center;margin-top:0.1mm;">
+                <span class="sc-fit-line" data-min-px="6.2" data-origin="center" style="display:inline-block;white-space:nowrap;font-size:5.4pt;color:#0f172a;">${escapeHtml(solarLine)}</span>
               </div>
-              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:7.1pt;color:#0f172a;margin-top:0.35mm;padding-top:0.25mm;line-height:1.48;overflow:visible;">នាយកសាលា</div>
-              <div style="height:5.2mm;"></div>
-              <div style="overflow:visible;text-align:center;">
-                <span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${princPt}pt;color:#DC2626;white-space:nowrap;padding-top:0.25mm;line-height:1.48;">${escapeHtml(displayPrincipal)}</span>
+              <div style="font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:6.9pt;color:#0f172a;margin-top:0.3mm;line-height:1.32;overflow:visible;">នាយកសាលា</div>
+              <div style="height:4.4mm;"></div>
+              <div style="overflow:visible;text-align:center;line-height:1.32;">
+                <span class="sc-fit-line" data-min-px="7.2" data-origin="center" style="display:inline-block;font-family:'Moul','Khmer OS Muol Light',serif;font-weight:400;font-size:${princPt}pt;color:#DC2626;white-space:nowrap;">${escapeHtml(displayPrincipal)}</span>
               </div>
             </div>
           </div>
