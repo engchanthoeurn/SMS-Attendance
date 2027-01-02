@@ -110,19 +110,19 @@
     return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;background:${m.bg};color:${m.color};border:1px solid ${m.border};"><i class="fas ${m.icon}"></i>${m.label}</span>`;
   }
 
-  // Official Khmer Tacteing Ornamental Divider (Image 1 transparent PNG — zero broken font glyphs!)
-  function tacteingDividerHtml(widthCss = '170px', marginCss = '3px auto 5px') {
+  // Official Khmer Tacteing Ornamental Divider (Official Administrative Proportion — compact & balanced)
+  function tacteingDividerHtml(widthCss = '105px', marginCss = '3px auto 5px') {
     const base = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
       ? window.location.origin
       : '';
-    return `<div class="tacteing-ornament" style="text-align:center;line-height:0;margin:${marginCss};"><img src="${base}/images/tacteing-divider.png" alt="Tacteing" style="width:${widthCss};max-width:88%;height:auto;display:inline-block;object-fit:contain;"></div>`;
+    return `<div class="tacteing-ornament" style="text-align:center;line-height:0;margin:${marginCss};"><img src="${base}/images/tacteing-divider.png" alt="Tacteing" style="width:${widthCss};max-width:65%;height:auto;display:inline-block;object-fit:contain;"></div>`;
   }
 
   function normalizeTacteingInPrintHtml(rawHtml) {
     if (typeof rawHtml !== 'string' || !rawHtml) return rawHtml;
     let out = rawHtml;
     const isCard = out.includes('class="scard"') || out.includes('sc-div');
-    const divHtml = isCard ? tacteingDividerHtml('26mm', '0.5mm auto 0.6mm') : tacteingDividerHtml('170px', '3px auto 6px');
+    const divHtml = isCard ? tacteingDividerHtml('17mm', '0.5mm auto 0.5mm') : tacteingDividerHtml('105px', '3px auto 5px');
 
     // 1. Replace .sc-div / .tacteing / inline Tacteing font-family elements (e.g. c333 / 333 / ━━━◈━━━ / ៚)
     out = out.replace(/<(div|span|p)([^>]*class="[^"]*(?:tacteing|sc-div|motto-div|kh-div|ornament)[^"]*"[^>]*)>[\s\S]*?<\/\1>/gi, divHtml);
@@ -168,8 +168,8 @@
     const _origStudentCardHtml = window.studentCardHtml;
     window.studentCardHtml = function (st) {
       let html = _origStudentCardHtml(st);
-      // Replace simple divider with official Khmer Tacteing ornament
-      html = html.replace(/<div class="sc-div">[\s\S]*?<\/div>/i, tacteingDividerHtml('26mm', '0.5mm auto 0.5mm'));
+      // Replace simple divider with official Khmer Tacteing ornament (compact card proportion)
+      html = html.replace(/<div class="sc-div">[\s\S]*?<\/div>/i, tacteingDividerHtml('17mm', '0.4mm auto 0.5mm'));
       const qrUrl = buildStudentQrImageUrl(st, 140);
       const qrBox = `
         <div style="flex:0 0 auto;width:17.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:0.3mm solid #1565c0;border-radius:1.1mm;padding:0.8mm;box-shadow:0 0.2mm 0.8mm rgba(15,23,42,0.08);">
@@ -825,7 +825,7 @@
           <div>
             <div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
             <div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-            ${tacteingDividerHtml('170px', '3px auto 4px')}
+            ${tacteingDividerHtml('105px', '3px auto 4px')}
           </div>
         </div>
         <h2>របាយការណ៍បូកសរុបវត្តមានសិស្ស (${escapeHtml(range.label)})</h2>
@@ -1150,7 +1150,7 @@
       <div class="doc">
         <div class="head">
           <div><div>${escapeHtml(s.departmentName || 'មន្ទីរអប់រំ យុវជន និងកីឡា')}</div><div style="font-weight:700;">${escapeHtml(s.schoolName || 'សាលារៀន')}</div></div>
-          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${tacteingDividerHtml('170px', '3px auto 4px')}</div>
+          <div><div class="kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>${tacteingDividerHtml('105px', '3px auto 4px')}</div>
         </div>
         <h2>តារាងពិន្ទុប្រឡងភ្ជាប់ជាមួយវត្តមានសិស្ស (MoEYS Standard)</h2>
         <div style="text-align:center;font-size:12px;">ថ្នាក់ទី ${escapeHtml(s.className || '—')} · វគ្គពិន្ទុ៖ ${escapeHtml(periodKey)} · ខែវត្តមាន៖ ${escapeHtml(attMonth || 'សរុបទាំងអស់')} · មេគុណសរុប៖ ${effectiveCoef}</div>
@@ -1925,9 +1925,334 @@
   };
 
   // ============================================================================
+  // 10. EXECUTIVE ACADEMIC CLASSIC DASHBOARD (OPTION 1 — OFFICIAL MOEYS ICONS)
+  // ============================================================================
+  function renderExecutiveDashboard() {
+    ensureSmsDefaults();
+    const mc = document.getElementById('main-content');
+    if (!mc) return;
+
+    const s = (appData && appData.settings) || {};
+    const students = Array.isArray(appData.students) ? appData.students : [];
+    const total = students.length;
+    const female = students.filter(st => st.gender === 'ស្រី').length;
+    const male = total - female;
+
+    // Determine latest attendance day (today if present, else most recent recorded day)
+    const att = (appData && appData.attendance) || {};
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const attDates = Object.keys(att).sort();
+    const activeDate = att[todayIso] ? todayIso : (attDates.length ? attDates[attDates.length - 1] : todayIso);
+    const dayRec = att[activeDate] || {};
+    const combinedToday = { ...(dayRec.morning || {}), ...(dayRec.afternoon || {}) };
+
+    let presentToday = 0, lateToday = 0, permToday = 0, absentToday = 0, earlyToday = 0;
+    const studentIdSet = new Set(students.map(st => st.id));
+    Object.entries(combinedToday).forEach(([sid, val]) => {
+      if (!studentIdSet.has(sid)) return;
+      if (val === 'present' || val === 'checkout') presentToday++;
+      else if (val === 'late') lateToday++;
+      else if (val === 'permission') permToday++;
+      else if (val === 'absent') absentToday++;
+      else if (val === 'early_leave') earlyToday++;
+    });
+    const attendedToday = presentToday + lateToday;
+    const attRate = total > 0 ? Math.round((attendedToday / total) * 1000) / 10 : 0;
+
+    // Group by classroom (8 rooms)
+    const roomMap = {};
+    students.forEach(st => {
+      const key = getRoomLabel(st);
+      if (!roomMap[key]) roomMap[key] = { label: key, total: 0, present: 0, absent: 0 };
+      roomMap[key].total++;
+      const status = combinedToday[st.id];
+      if (status === 'present' || status === 'late' || status === 'checkout') roomMap[key].present++;
+      else if (status === 'absent') roomMap[key].absent++;
+    });
+    const roomList = Object.values(roomMap).sort((a, b) => a.label.localeCompare(b.label, 'km'));
+
+    // Weekly attendance chart (last 6 school days)
+    const khDays = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហ', 'សុក្រ', 'សៅរ៍'];
+    const weekBars = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date();
+      d.setDate(d.getDate() - offset);
+      const iso = d.toISOString().slice(0, 10);
+      const rec = att[iso];
+      let pct = 0;
+      if (rec && total > 0) {
+        const comb = { ...(rec.morning || {}), ...(rec.afternoon || {}) };
+        let ok = 0;
+        Object.entries(comb).forEach(([sid, v]) => {
+          if (studentIdSet.has(sid) && (v === 'present' || v === 'late' || v === 'checkout')) ok++;
+        });
+        pct = Math.round((ok / total) * 100);
+      } else if (offset === 0 && attRate > 0) {
+        pct = Math.round(attRate);
+      }
+      weekBars.push({ label: khDays[d.getDay()], iso, pct });
+    }
+
+    // Semester 1 & 2 exam completion stats
+    const exams = (appData && appData.exams) || {};
+    const subjects = Array.isArray(appData.subjects) ? appData.subjects : [];
+    const hasExamField = (stId, field) => {
+      const stEx = exams[stId] || {};
+      return subjects.some(subj => {
+        const rec = stEx[subj.name];
+        return rec && rec[field] !== '' && rec[field] !== null && rec[field] !== undefined;
+      });
+    };
+    const satSem1 = students.filter(st => hasExamField(st.id, 'sem1')).length;
+    const satSem2 = students.filter(st => hasExamField(st.id, 'sem2')).length;
+    const notSatSem2 = students.filter(st => !hasExamField(st.id, 'sem2'));
+    const notSat2Male = notSatSem2.filter(st => st.gender === 'ប្រុស').length;
+    const notSat2Female = notSatSem2.filter(st => st.gender === 'ស្រី').length;
+    const pctSem1 = total > 0 ? Math.round((satSem1 / total) * 100) : 0;
+    const pctSem2 = total > 0 ? Math.round((satSem2 / total) * 100) : 0;
+
+    // Absent > 3 times watchlist (Male & Female)
+    const absentCounts = {};
+    Object.values(att).forEach(dayObj => {
+      if (!dayObj || typeof dayObj !== 'object') return;
+      ['morning', 'afternoon'].forEach(sess => {
+        const sessObj = dayObj[sess] || {};
+        Object.entries(sessObj).forEach(([sid, val]) => {
+          if (val === 'absent') absentCounts[sid] = (absentCounts[sid] || 0) + 1;
+        });
+      });
+    });
+    const watchMale = students.filter(st => st.gender === 'ប្រុស' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 5);
+    const watchFemale = students.filter(st => st.gender === 'ស្រី' && (absentCounts[st.id] || 0) > 3).sort((a, b) => absentCounts[b.id] - absentCounts[a.id]).slice(0, 5);
+
+    const geo = s.geofence || { enabled: true, radius: 150 };
+    const radiusM = geo.radius || geo.radiusMeters || 150;
+    const logoSrc = s.schoolLogo || 'Logo.png';
+    const schoolName = s.schoolName || 'សាលាវិទ្យាល័យស្តង់ដារ';
+    const province = s.provinceName || 'ខេត្តកំពង់ចាម';
+    const schoolYear = s.schoolYear || '២០២៥-២០២៦';
+    const numKh = (n) => (typeof toKhmerNum === 'function' ? toKhmerNum(n) : String(n));
+    const numKh2 = (n) => (typeof toKhmerNum2 === 'function' ? toKhmerNum2(n) : String(n).padStart(2, '0'));
+
+    const renderWatchList = (list) => {
+      if (!list.length) {
+        return `<div style="text-align:center;padding:18px 8px;color:var(--text-secondary);font-size:0.86rem;"><i class="fas fa-circle-check official-icon" style="color:var(--success);"></i>មិនមានសិស្សអវត្តមានលើស ៣ ដងឡើយ</div>`;
+      }
+      return list.map(st => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--bg-primary);border:1px solid var(--border);margin-bottom:6px;font-size:0.84rem;">
+          <div><strong>${escapeHtml(st.nameKh)}</strong> <span style="color:var(--text-secondary);">(${escapeHtml(st.studentId)} · ${escapeHtml(st.className || '')})</span></div>
+          <span style="padding:2px 9px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-weight:700;font-size:0.76rem;">${numKh(absentCounts[st.id])} ដង</span>
+        </div>`).join('');
+    };
+
+    mc.innerHTML = `
+      <div class="exec-dash">
+        <!-- Executive Academic Hero Banner -->
+        <div class="exec-hero">
+          <div class="exec-hero-left">
+            <img src="${logoSrc}" onerror="this.onerror=null;this.src='Logo.png';" alt="School Logo" class="exec-hero-logo">
+            <div>
+              <h1 class="exec-hero-title">ផ្ទាំងគ្រប់គ្រងទូទៅ — ${escapeHtml(schoolName)}</h1>
+              <div class="exec-hero-sub">
+                <span><i class="fas fa-map-location-dot"></i> ${escapeHtml(province)}</span>
+                <span><i class="fas fa-calendar-days"></i> ឆ្នាំសិក្សា ${escapeHtml(schoolYear)}</span>
+                <span><i class="fas fa-door-open"></i> ${numKh(roomList.length || 1)} បន្ទប់សិក្សា</span>
+              </div>
+            </div>
+          </div>
+          <div class="exec-hero-actions">
+            <span class="exec-pill ${geo.enabled !== false ? 'exec-pill-ok' : 'exec-pill-warn'}" onclick="navigate('attendance-qr')" title="កំណត់រង្វង់ GPS សាលា">
+              <i class="fas fa-location-dot"></i> GPS សាលា ${radiusM}m ${geo.enabled !== false ? 'ដំណើរការ' : 'បិទ'}
+            </span>
+            <span class="exec-pill exec-pill-tg" onclick="navigate('telegram-bot')" title="គ្រប់គ្រង Telegram Bot">
+              <i class="fab fa-telegram"></i> @sms_scan_bot
+            </span>
+            <button type="button" class="exec-cta-btn" onclick="navigate('attendance-qr')">
+              <i class="fas fa-qrcode"></i> ស្កេនវត្តមាន QR
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Executive KPI Cards -->
+        <div class="exec-kpi-grid">
+          <div class="exec-kpi-card" style="--kpi-color:#1E3A8A;" onclick="navigate('students-list')">
+            <div class="exec-kpi-top">
+              <span class="exec-kpi-label">សិស្សសរុប</span>
+              <span class="exec-kpi-icon" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-users"></i></span>
+            </div>
+            <div class="exec-kpi-val" style="color:#1E3A8A;">${numKh(total)} នាក់</div>
+            <div class="exec-kpi-meta">ប្រុស ${numKh(male)} នាក់ · ស្រី ${numKh(female)} នាក់</div>
+          </div>
+
+          <div class="exec-kpi-card" style="--kpi-color:#059669;" onclick="navigate('attendance-daily')">
+            <div class="exec-kpi-top">
+              <span class="exec-kpi-label">វត្តមានថ្ងៃនេះ</span>
+              <span class="exec-kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="fas fa-user-check"></i></span>
+            </div>
+            <div class="exec-kpi-val" style="color:#059669;">${numKh(attendedToday)} នាក់</div>
+            <div class="exec-kpi-bar"><div style="width:${Math.min(100, attRate)}%;background:#10B981;"></div></div>
+            <div class="exec-kpi-meta">អត្រាវត្តមាន ${attRate}% (${activeDate})</div>
+          </div>
+
+          <div class="exec-kpi-card" style="--kpi-color:#D97706;" onclick="navigate('attendance-daily')">
+            <div class="exec-kpi-top">
+              <span class="exec-kpi-label">យឺត / សុំច្បាប់</span>
+              <span class="exec-kpi-icon" style="background:#FFFBEB;color:#B45309;"><i class="fas fa-clock"></i></span>
+            </div>
+            <div class="exec-kpi-val" style="color:#D97706;">${numKh2(lateToday + permToday)} នាក់</div>
+            <div class="exec-kpi-meta">ចូលយឺត ${numKh(lateToday)} · សុំច្បាប់ ${numKh(permToday)}</div>
+          </div>
+
+          <div class="exec-kpi-card" style="--kpi-color:#DC2626;" onclick="navigate('attendance-daily')">
+            <div class="exec-kpi-top">
+              <span class="exec-kpi-label">អវត្តមានថ្ងៃនេះ</span>
+              <span class="exec-kpi-icon" style="background:#FEF2F2;color:#B91C1C;"><i class="fas fa-user-xmark"></i></span>
+            </div>
+            <div class="exec-kpi-val" style="color:#DC2626;">${numKh2(absentToday)} នាក់</div>
+            <div class="exec-kpi-meta">ចេញមុនម៉ោង ${numKh(earlyToday)} នាក់</div>
+          </div>
+        </div>
+
+        <!-- 6 Official Quick Action Tiles -->
+        <div class="card" style="margin:0;">
+          <h3 class="section-title" style="margin-bottom:14px;"><i class="fas fa-compass official-icon" style="color:var(--accent);"></i>ការណែនាំរហ័ស (Quick Actions)</h3>
+          <div class="exec-qa-grid">
+            <button type="button" class="exec-qa-tile" onclick="navigate('attendance-qr')">
+              <span class="exec-qa-ico" style="background:#EFF6FF;color:#1D4ED8;"><i class="fas fa-qrcode"></i></span>
+              <span class="exec-qa-lbl">ស្កេនវត្តមាន QR</span>
+            </button>
+            <button type="button" class="exec-qa-tile" onclick="openStudentModal()">
+              <span class="exec-qa-ico" style="background:#ECFDF5;color:#047857;"><i class="fas fa-user-plus"></i></span>
+              <span class="exec-qa-lbl">បន្ថែមសិស្សថ្មី</span>
+            </button>
+            <button type="button" class="exec-qa-tile" onclick="navigate('students-cards')">
+              <span class="exec-qa-ico" style="background:#FFFBEB;color:#B45309;"><i class="fas fa-id-card"></i></span>
+              <span class="exec-qa-lbl">ព្រីនកាត QR សិស្ស</span>
+            </button>
+            <button type="button" class="exec-qa-tile" onclick="navigate('exam-monthly')">
+              <span class="exec-qa-ico" style="background:#F5F3FF;color:#6D28D9;"><i class="fas fa-file-pen"></i></span>
+              <span class="exec-qa-lbl">បញ្ចូលពិន្ទុប្រចាំខែ</span>
+            </button>
+            <button type="button" class="exec-qa-tile" onclick="navigate('attendance-moeys-reports')">
+              <span class="exec-qa-ico" style="background:#F0F9FF;color:#0369A1;"><i class="fas fa-chart-column"></i></span>
+              <span class="exec-qa-lbl">របាយការណ៍ក្រសួង</span>
+            </button>
+            <button type="button" class="exec-qa-tile" onclick="navigate('telegram-bot')">
+              <span class="exec-qa-ico" style="background:#ECFEFF;color:#0284C7;"><i class="fab fa-telegram"></i></span>
+              <span class="exec-qa-lbl">Telegram Bot</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-Column Live Visual Analytics -->
+        <div class="exec-analytics-grid">
+          <div class="card" style="margin:0;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+              <h3 class="section-title" style="margin:0;"><i class="fas fa-chart-bar official-icon" style="color:var(--accent);"></i>ក្រាបអត្រាវត្តមាន ៦ ថ្ងៃចុងក្រោយ</h3>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">គិតជាភាគរយ (%)</span>
+            </div>
+            <svg viewBox="0 0 430 170" style="width:100%;height:auto;display:block;">
+              <line x1="38" y1="22" x2="415" y2="22" stroke="#E2E8F0" stroke-dasharray="3,3"/>
+              <line x1="38" y1="58" x2="415" y2="58" stroke="#E2E8F0" stroke-dasharray="3,3"/>
+              <line x1="38" y1="94" x2="415" y2="94" stroke="#E2E8F0" stroke-dasharray="3,3"/>
+              <line x1="38" y1="130" x2="415" y2="130" stroke="#CBD5E1"/>
+              <text x="6" y="26" font-size="11" fill="#64748B">100%</text>
+              <text x="12" y="62" font-size="11" fill="#64748B">66%</text>
+              <text x="12" y="98" font-size="11" fill="#64748B">33%</text>
+              <text x="18" y="134" font-size="11" fill="#64748B">0%</text>
+              ${weekBars.map((b, i) => {
+                const x = 54 + i * 60;
+                const h = Math.max(4, Math.round((b.pct / 100) * 108));
+                const y = 130 - h;
+                const fill = b.pct >= 90 ? '#10B981' : (b.pct >= 70 ? '#2563EB' : (b.pct > 0 ? '#F59E0B' : '#CBD5E1'));
+                return `
+                  <rect x="${x}" y="${y}" width="36" height="${h}" rx="6" fill="${fill}"></rect>
+                  <text x="${x + 18}" y="${Math.max(14, y - 5)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${b.pct}%</text>
+                  <text x="${x + 18}" y="149" text-anchor="middle" font-size="11" fill="#334155">${b.label}</text>
+                  <text x="${x + 18}" y="163" text-anchor="middle" font-size="9.5" fill="#94A3B8">${b.iso.slice(5)}</text>`;
+              }).join('')}
+            </svg>
+          </div>
+
+          <div class="card" style="margin:0;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+              <h3 class="section-title" style="margin:0;"><i class="fas fa-door-open official-icon" style="color:var(--accent);"></i>ស្ថិតិវត្តមានតាមបន្ទប់ (${numKh(roomList.length)} បន្ទប់)</h3>
+              <a href="#" onclick="event.preventDefault();navigate('students-list');" style="font-size:0.8rem;color:var(--accent);text-decoration:none;font-weight:600;">បញ្ជីសិស្ស <i class="fas fa-arrow-right"></i></a>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px;max-height:215px;overflow-y:auto;padding-right:4px;">
+              ${roomList.length === 0
+                ? '<div style="color:var(--text-secondary);font-size:0.85rem;">មិនទាន់មានទិន្នន័យបន្ទប់</div>'
+                : roomList.map(rm => {
+                    const p = rm.total > 0 ? Math.round((rm.present / rm.total) * 100) : 0;
+                    const c = p >= 90 ? '#10B981' : (p >= 70 ? '#2563EB' : '#F59E0B');
+                    return `
+                      <div style="display:flex;align-items:center;gap:10px;font-size:0.82rem;cursor:pointer;" onclick="navigate('students-list')">
+                        <span style="width:110px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(rm.label)}</span>
+                        <div style="flex:1;height:9px;border-radius:999px;background:#E2E8F0;overflow:hidden;">
+                          <div style="width:${p}%;height:100%;background:${c};border-radius:999px;"></div>
+                        </div>
+                        <span style="width:52px;text-align:right;font-weight:700;color:var(--text-primary);">${rm.present}/${rm.total}</span>
+                      </div>`;
+                  }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Semester 1 & 2 Exam Progress Cards -->
+        <div class="exec-two-col">
+          <div class="card" style="margin:0;border-left:4px solid ${pctSem1 === 100 && total > 0 ? '#059669' : '#2563EB'};cursor:pointer;" onclick="navigate('exam-semester1')">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <h3 class="section-title" style="margin:0;color:${pctSem1 === 100 && total > 0 ? '#065F46' : 'var(--accent-dark)'};">
+                <i class="fas ${pctSem1 === 100 && total > 0 ? 'fa-circle-check' : 'fa-hourglass-half'} official-icon"></i>ប្រឡងឆមាសទី ១ ${pctSem1 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
+              </h3>
+              <span style="padding:3px 10px;border-radius:999px;background:${pctSem1 === 100 && total > 0 ? '#ECFDF5' : '#EFF6FF'};color:${pctSem1 === 100 && total > 0 ? '#047857' : '#1D4ED8'};font-weight:700;font-size:0.78rem;">${pctSem1}%</span>
+            </div>
+            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:8px;">
+              បានប្រឡង <strong>${numKh(satSem1)}</strong> · មិនទាន់ប្រឡង <strong>${numKh(Math.max(0, total - satSem1))}</strong> / ${numKh(total)} នាក់
+            </div>
+            <div class="exec-kpi-bar" style="margin-top:10px;"><div style="width:${pctSem1}%;background:${pctSem1 === 100 ? '#10B981' : '#2563EB'};"></div></div>
+          </div>
+
+          <div class="card" style="margin:0;border-left:4px solid ${pctSem2 === 100 && total > 0 ? '#059669' : '#4F46E5'};cursor:pointer;" onclick="navigate('exam-semester2')">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <h3 class="section-title" style="margin:0;color:${pctSem2 === 100 && total > 0 ? '#065F46' : '#3730A3'};">
+                <i class="fas ${pctSem2 === 100 && total > 0 ? 'fa-circle-check' : 'fa-clipboard-list'} official-icon"></i>ប្រឡងឆមាសទី ២ ${pctSem2 === 100 && total > 0 ? '— គ្រប់គ្នា!' : ''}
+              </h3>
+              <span style="padding:3px 10px;border-radius:999px;background:${pctSem2 === 100 && total > 0 ? '#ECFDF5' : '#EEF2FF'};color:${pctSem2 === 100 && total > 0 ? '#047857' : '#3730A3'};font-weight:700;font-size:0.78rem;">${pctSem2}%</span>
+            </div>
+            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:8px;">
+              បានប្រឡង <strong>${numKh(satSem2)}</strong> · មិនទាន់ប្រឡង <strong>${numKh(notSatSem2.length)}</strong> នាក់ (ប្រុស ${numKh(notSat2Male)} · ស្រី ${numKh(notSat2Female)})
+            </div>
+            <div class="exec-kpi-bar" style="margin-top:10px;"><div style="width:${Math.max(2, pctSem2)}%;background:${pctSem2 === 100 ? '#10B981' : '#4F46E5'};"></div></div>
+          </div>
+        </div>
+
+        <!-- Absent > 3 Times Watchlists -->
+        <div class="exec-two-col">
+          <div class="card" style="margin:0;border-top:3px solid #2563EB;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <h3 class="section-title" style="margin:0;color:#1D4ED8;"><i class="fas fa-mars official-icon"></i>ប្រុស — អវត្តមានលើសពី ៣ ដង</h3>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check official-icon"></i>មើលអវត្តមាន</button>
+            </div>
+            ${renderWatchList(watchMale)}
+          </div>
+
+          <div class="card" style="margin:0;border-top:3px solid #DB2777;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <h3 class="section-title" style="margin:0;color:#BE185D;"><i class="fas fa-venus official-icon"></i>ស្រី — អវត្តមានលើសពី ៣ ដង</h3>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="navigate('attendance-monthly')"><i class="fas fa-calendar-check official-icon"></i>មើលអវត្តមាន</button>
+            </div>
+            ${renderWatchList(watchFemale)}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ============================================================================
   // 7. REGISTER NEW ROUTES & CLEANUP CAMERA ON NAVIGATION
   // ============================================================================
   if (typeof routes === 'object' && routes) {
+    routes['dashboard'] = renderExecutiveDashboard;
     routes['attendance-qr'] = renderAttendanceQrScanner;
     routes['attendance-moeys-reports'] = renderMoeysAttendanceReports;
     routes['exam-attendance-link'] = renderAttendanceScoreLink;
@@ -1960,8 +2285,8 @@
       if (!root) return;
       root.querySelectorAll('.tacteing, .motto-div, .kh-div, .sc-div, [style*="Tacteing"], [style*="tacteing"]').forEach(el => {
         if (el.querySelector('img[src*="tacteing-divider"]')) return;
-        const w = el.classList.contains('sc-div') ? '26mm' : '170px';
-        el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:${w};max-width:88%;height:auto;display:inline-block;object-fit:contain;">`;
+        const w = el.classList.contains('sc-div') ? '17mm' : '105px';
+        el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:${w};max-width:65%;height:auto;display:inline-block;object-fit:contain;">`;
         el.style.fontFamily = 'inherit';
         el.style.lineHeight = '0';
       });
@@ -1973,7 +2298,7 @@
           const prev = el.previousElementSibling;
           const prevTxt = prev ? (prev.textContent || '') : '';
           if (prevTxt.includes('ព្រះមហាក្សត្រ') || prevTxt.includes('កម្ពុជា')) {
-            el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:170px;max-width:88%;height:auto;display:inline-block;object-fit:contain;">`;
+            el.innerHTML = `<img src="/images/tacteing-divider.png" alt="Tacteing" style="width:105px;max-width:65%;height:auto;display:inline-block;object-fit:contain;">`;
             el.style.lineHeight = '0';
           }
         }

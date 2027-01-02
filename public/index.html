@@ -2860,6 +2860,170 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     background: rgba(59, 130, 246, 0.08);
     transform: translateY(-1px);
   }
+
+  /* =========================================================================
+     EXECUTIVE ACADEMIC CLASSIC DASHBOARD (OPTION 1 — MOEYS STANDARD)
+     ========================================================================= */
+  .exec-dash {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .exec-hero {
+    background: linear-gradient(135deg, var(--accent-dark) 0%, var(--accent) 100%);
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 20px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+  }
+  .exec-hero-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+  .exec-hero-logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    background: #FFFFFF;
+    border: 3px solid rgba(251, 191, 36, 0.85);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+    flex-shrink: 0;
+  }
+  .exec-hero-title {
+    font-family: var(--font-moul) !important;
+    font-weight: 400 !important;
+    font-size: 1.15rem !important;
+    color: #FFFFFF !important;
+    margin: 0 !important;
+    line-height: 1.55;
+  }
+  .exec-hero-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.82rem;
+    color: rgba(255, 255, 255, 0.88);
+    margin-top: 4px;
+  }
+  .exec-hero-sub i {
+    margin-right: 4px;
+    opacity: 0.9;
+  }
+  .exec-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .exec-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.16s ease, opacity 0.16s ease;
+  }
+  .exec-pill:hover { transform: translateY(-1px); opacity: 0.95; }
+  .exec-pill-ok { background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(167, 243, 208, 0.55); color: #ECFDF5; }
+  .exec-pill-warn { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(253, 230, 138, 0.6); color: #FEF3C7; }
+  .exec-pill-tg { background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.3); color: #FFFFFF; }
+  .exec-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: none;
+    background: #F59E0B;
+    color: #111827;
+    font-weight: 700;
+    font-size: 0.84rem;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    transition: transform 0.16s ease, background 0.16s ease;
+  }
+  .exec-cta-btn:hover { background: #FBBF24; transform: translateY(-1px); }
+
+  .exec-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .exec-kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--kpi-color, var(--accent));
+    border-radius: 14px;
+    padding: 16px 18px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .exec-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09); }
+  .exec-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .exec-kpi-label { font-family: var(--font-moul); font-size: 0.78rem; color: var(--text-secondary); }
+  .exec-kpi-icon { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem; flex-shrink: 0; }
+  .exec-kpi-val { font-size: 1.65rem; font-weight: 800; margin-top: 8px; line-height: 1.2; }
+  .exec-kpi-meta { font-size: 0.78rem; color: var(--text-secondary); margin-top: 5px; }
+  .exec-kpi-bar { height: 6px; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin-top: 8px; }
+  .exec-kpi-bar > div { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+  .exec-qa-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .exec-qa-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.18s ease;
+  }
+  .exec-qa-tile:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.07); }
+  .exec-qa-ico { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; }
+  .exec-qa-lbl { font-size: 0.8rem; font-weight: 700; color: var(--text-primary); text-align: center; }
+
+  .exec-analytics-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 16px;
+  }
+  .exec-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  @media (max-width: 1100px) {
+    .exec-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .exec-qa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .exec-analytics-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .exec-kpi-grid, .exec-two-col { grid-template-columns: 1fr; }
+    .exec-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .exec-hero { padding: 16px; }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -3324,7 +3488,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 <script src="js/momentkh.js"></script>
 <script src="js/app.js?v=29"></script>
-<script src="js/sms_attendance_modules.js?v=10"></script>
+<script src="js/sms_attendance_modules.js?v=11"></script>
 <script>/* Khmer Lunar (Chhankitek) — @thyrith/momentkh v3.0.3, MIT, embedded offline */
 (function (root, factory) {
   if (typeof define === 'function' && define.amd) {
